@@ -19,7 +19,9 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import sky_digest as sd
+import sky_asteroids as ao
 import sky_comets as sc
+import sky_eclipses as ecl
 import sky_events as ev
 
 DEFAULT_MODEL = sd.DEFAULT_MODEL
@@ -36,7 +38,8 @@ SYSTEM_PROMPT = (
     "before answering. For a nightly report, call get_conditions, then get_visible_objects. For "
     "questions about upcoming conjunctions or occultations, call get_upcoming_events. For "
     "questions about comets, call get_bright_comets; if it says none, say plainly that no comet "
-    "is bright enough tonight. If the "
+    "is bright enough tonight. For eclipses call get_upcoming_eclipses. For an asteroid blocking "
+    "a star call get_asteroid_occultations. If the "
     "sky is cloudy or overcast, say observing looks poor. Use each object's rating and Moon note "
     "exactly as the tool words them; never contradict them. Suggest one or two best targets and, "
     "only if the data supports it, which site to use. Keep the answer under 150 words, plain "
@@ -231,6 +234,62 @@ def tool_get_object_details(name, site=None, date=None):
     return text
 
 
+_eclipse_cache = {}
+
+
+def tool_get_upcoming_eclipses(site=None, days=730, kind="all"):
+    s = _site(site)
+    try:
+        days = max(1, min(int(days), ecl.MAX_DAYS))
+    except (TypeError, ValueError):
+        days = ecl.DEFAULT_DAYS
+    key = (s["id"], days)
+    if key not in _eclipse_cache:
+        _eclipse_cache[key] = ecl.find_eclipses(s, _tz, days)
+    events = [e for e in _eclipse_cache[key] if kind not in ("lunar", "solar") or e["type"] == kind]
+    seen = [e for e in events if e["observable"]]
+    out = [f"Upcoming {kind if kind in ('lunar', 'solar') else 'lunar and solar'} eclipses seen from "
+           f"{s['name']}, next {days} days (soonest first):"]
+    out += [f"- {ecl.describe(e, s['name'], _tz)}" for e in seen[:6]]
+    if not seen:
+        out.append("- none observable from this site")
+    hidden = len(events) - len(seen)
+    if hidden:
+        out.append(f"({hidden} more eclipse(s) happen but cannot be seen from this site.)")
+    return "\n".join(out)
+
+
+def tool_get_asteroid_occultations(days=60, max_star_magnitude=10, max_travel_km=150):
+    try:
+        mag = max(4.0, min(float(max_star_magnitude), 12.0))
+    except (TypeError, ValueError):
+        mag = ao.DEFAULT_MAX_MAG
+    try:
+        travel = max(10.0, min(float(max_travel_km), 600.0))
+    except (TypeError, ValueError):
+        travel = ao.DEFAULT_TRAVEL_KM
+    try:
+        days = max(1, min(int(days), 400))
+    except (TypeError, ValueError):
+        days = 60
+    results, missing, scanned = ao.find_occultations(_profile, days, None, mag, travel)
+    out = [f"{len(results)} asteroid(s) will pass in front of a star brighter than magnitude {mag:g} "
+           f"with the shadow path within {travel:g} km of one of the user's sites, next {days} days. "
+           f"List each one for the user with its date and drive distance:"]
+    out += [f"- {ao.describe(r, _profile)}" for r in results[:5]]
+    if not results:
+        out.append("- none")
+    if len(results) > 5:
+        out.append(f"({len(results) - 5} more not shown.)")
+    out.append(ao.FOOTER)
+    if days > 14:
+        out.append("Note: IOTA has only published a complete event list through the end of 2026; for 2027 "
+                   "only special asteroid categories are listed, so later months are incomplete.")
+    if missing:
+        out.append(f"(Could not download: {', '.join(missing)}.)")
+    return "\n".join(out)
+
+
 _event_cache = {}
 
 
@@ -280,6 +339,8 @@ def tool_get_bright_comets(site=None, date=None, max_magnitude=10):
 
 
 TOOLS = {
+    "get_upcoming_eclipses": tool_get_upcoming_eclipses,
+    "get_asteroid_occultations": tool_get_asteroid_occultations,
     "get_bright_comets": tool_get_bright_comets,
     "list_sites": tool_list_sites,
     "get_conditions": tool_get_conditions,
@@ -315,6 +376,23 @@ TOOL_SPECS = [
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string", "description": "Object name or catalog id."},
             "site": _SITE, "date": _DATE}, "required": ["name"]}}},
+    {"type": "function", "function": {
+        "name": "get_upcoming_eclipses",
+        "description": "Upcoming lunar and solar eclipses seen from a site, with start, maximum and "
+                       "end times and whether they can be observed. Looks up to 2 years ahead.",
+        "parameters": {"type": "object", "properties": {
+            "site": _SITE,
+            "days": {"type": "integer", "description": "How many days ahead (default 730)."},
+            "kind": {"type": "string", "enum": ["all", "lunar", "solar"]}}}}},
+    {"type": "function", "function": {
+        "name": "get_asteroid_occultations",
+        "description": "Asteroids passing in front of stars (the star blinks out for seconds) whose shadow "
+                       "path comes near the user's sites. Only stars of magnitude 10 or brighter by default. "
+                       "Not for the Moon covering a star or planet; use get_upcoming_events for that.",
+        "parameters": {"type": "object", "properties": {
+            "days": {"type": "integer", "description": "How many days ahead (default 60)."},
+            "max_star_magnitude": {"type": "number", "description": "Faintest star to include (default 10)."},
+            "max_travel_km": {"type": "number", "description": "How far from a site the path may pass (default 150)."}}}}},
     {"type": "function", "function": {
         "name": "get_bright_comets",
         "description": "Comets bright enough to observe tonight from a site, brightest first, with "
