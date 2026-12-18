@@ -18,6 +18,7 @@ A daily agent, run on Vic's Windows laptop with a local model, that says what is
 
 - `profile.json`: the observer profile read on every run. Three sites (`home`, `darksite`, `baa`), each with decimal and DMS coordinates, Bortle class and a horizon mask. West longitudes are negative. The horizon masks are still the 20° placeholder in every direction.
 - `sky_digest.py`: the starter script (written Dec 18, 2026). Loads the profile, computes darkness, Moon and target positions with Skyfield, applies the horizon mask, fetches clouds from Open-Meteo, and asks Ollama for a short intro. Options: `--site <id>`, `--date YYYY-MM-DD`, `--no-model`. A full run takes about 2 minutes on this laptop, mostly the model.
+- `sky_agent.py`: the actual agent (Dec 18, 2026). Imports `sky_digest` for the astronomy and gives `qwen3.5:4b` four tools (`list_sites`, `get_conditions`, `get_visible_objects`, `get_object_details`) in a loop. The model chooses which tools to call; Python computes every fact. Usage: `python sky_agent.py ["question"] [--verbose]`; with no question it writes tonight's report. A run takes about 3 minutes. Tool outputs are worded in plain terms (rating GOOD/FAIR/POOR, "Moon is VERY CLOSE and will wash it out") because the 4B model misreads raw degrees; keep new tools in that style. Memory (observing log, already-sent list) and scheduling are not built yet.
 - `data/`: Skyfield's downloaded `de421.bsp` ephemeris (git-ignored; re-downloaded on first run).
 - `docs/PRD.md`: the plan, with the checklist of what's done.
 

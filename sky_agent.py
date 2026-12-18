@@ -1,0 +1,331 @@
+#!/usr/bin/env python3
+"""sky_agent.py - the Sky Events agent.
+
+Unlike sky_digest.py (a fixed pipeline), here the local model decides what to look up.
+It is given tools, calls them in a loop, reads the results, and writes the answer.
+Python still does all the astronomy; the tools return facts, the model only chooses
+which facts to fetch and how to say them.
+
+Usage:
+    python sky_agent.py                                   # tonight's report (default site)
+    python sky_agent.py "What's best at the dark site on Saturday?"
+    python sky_agent.py --verbose "Is Saturn visible tonight?"   # show tool calls
+"""
+import argparse
+import json
+import sys
+import urllib.request
+from datetime import date, timedelta
+from zoneinfo import ZoneInfo
+
+import sky_digest as sd
+
+DEFAULT_MODEL = sd.DEFAULT_MODEL
+OLLAMA_HOST = sd.OLLAMA_HOST
+DEFAULT_QUESTION = "Give me tonight's observing report."
+MAX_STEPS = 6          # model round trips before giving up
+NUM_CTX = 4096         # keep small: the laptop has 8 GB of RAM
+KEEP_ALIVE = "3m"      # keep the model loaded between loop steps, unload at the end
+
+SYSTEM_PROMPT = (
+    "You are Sky Events, a personal observing assistant for an amateur astronomer near Buffalo, "
+    "NY with an 8-inch telescope on a GoTo mount. Use the tools to look up every fact. Never state "
+    "a time, position, weather condition or object detail that a tool did not give you. Call tools "
+    "before answering. For a nightly report, call get_conditions, then get_visible_objects. If the "
+    "sky is cloudy or overcast, say observing looks poor. Use each object's rating and Moon note "
+    "exactly as the tool words them; never contradict them. Suggest one or two best targets and, "
+    "only if the data supports it, which site to use. Keep the answer under 150 words, plain "
+    "text, no markdown, local 24-hour times.")
+
+# --- Tools ------------------------------------------------------------------
+_profile = sd.load_profile()
+_tz = ZoneInfo(_profile["timezone"])
+_cache = {}   # (site id, date) -> computed night; astronomy is slow, so compute once
+
+
+class ToolError(Exception):
+    pass
+
+
+def _site(site_id):
+    site_id = site_id or _profile["default_site"]
+    for s in _profile["sites"]:
+        if s["id"] == site_id:
+            return s
+    raise ToolError(f"Unknown site '{site_id}'. Valid sites: "
+                    + ", ".join(s["id"] for s in _profile["sites"]))
+
+
+def _night(site_id, date_str):
+    site = _site(site_id)
+    evening = None
+    if date_str:
+        try:
+            evening = date.fromisoformat(date_str)
+        except ValueError:
+            raise ToolError("date must look like 2026-12-20")
+        if abs((evening - date.today()).days) > 400:
+            raise ToolError("date is too far from today")
+    key = (site["id"], date_str or "tonight")
+    if key not in _cache:
+        _cache[key] = (site, sd.compute(site, _tz, evening))
+    return _cache[key]
+
+
+DIRECTIONS = {"N": "north", "NNE": "north-northeast", "NE": "northeast", "ENE": "east-northeast",
+              "E": "east", "ESE": "east-southeast", "SE": "southeast", "SSE": "south-southeast",
+              "S": "south", "SSW": "south-southwest", "SW": "southwest", "WSW": "west-southwest",
+              "W": "west", "WNW": "west-northwest", "NW": "northwest", "NNW": "north-northwest"}
+RATING_RANK = {"GOOD": 0, "FAIR": 1, "POOR": 2, "-": 3}
+
+
+def _height(alt):
+    if alt >= 60:
+        return "very high"
+    if alt >= 45:
+        return "high"
+    if alt >= 30:
+        return "medium height"
+    return "low"
+
+
+def _is_faint(x):
+    """Deep-sky objects and Uranus/Neptune are faint; the Moon's glare matters for them."""
+    return x["kind"] == "dso" or x["name"] in ("Uranus", "Neptune")
+
+
+def _moon_effect(x):
+    """Plain-words Moon verdict for one object, so the model need not interpret degrees."""
+    if x["kind"] == "moon":
+        return ""
+    if "moon_sep" not in x:
+        return "Moon is not a factor"
+    sep, lit = x["moon_sep"], x["moon_lit"]
+    if not _is_faint(x):
+        return "Moon is very close (glare)" if sep < 15 else "Moon is not a problem for a bright planet"
+    if lit > 0.5:
+        if sep < 40:
+            return "Moon is VERY CLOSE and will wash it out"
+        if sep < 70:
+            return "Moon is fairly close, some glare"
+    elif sep < 25:
+        return "Moon is fairly close, some glare"
+    return "Moon is far enough away"
+
+
+def _rating(x):
+    """GOOD / FAIR / POOR for a visible object; '-' for the Moon itself."""
+    if x["kind"] == "moon":
+        return "-"
+    alt, effect = x["peak_alt"], _moon_effect(x)
+    if not _is_faint(x):   # bright planets
+        if alt < 25:
+            return "POOR"
+        return "GOOD" if alt >= 40 and "very close" not in effect else "FAIR"
+    if alt < 30 or "VERY CLOSE" in effect:
+        return "POOR"
+    clear_of_moon = "far enough" in effect or "not a factor" in effect
+    return "GOOD" if alt >= 45 and clear_of_moon else "FAIR"
+
+
+def _describe(x):
+    """One plain-words line for a visible object."""
+    hours = (x["end"] - x["start"]).total_seconds() / 3600
+    parts = [f"{x['name']}: rating {_rating(x)}" if x["kind"] != "moon" else "Moon: the Moon itself",
+             f"visible {sd.hhmm(x['start'])}-{sd.hhmm(x['end'])} (about {hours:.0f} h)"
+             if hours >= 1.5 else f"visible only briefly, {sd.hhmm(x['start'])}-{sd.hhmm(x['end'])}",
+             f"best at {sd.hhmm(x['peak_time'])}, {_height(x['peak_alt'])} in the sky "
+             f"({x['peak_alt']:.0f} degrees, toward the {DIRECTIONS[sd.compass(x['peak_az'])]})"]
+    effect = _moon_effect(x)
+    if effect:
+        parts.append(effect)
+    return "; ".join(parts)
+
+
+def tool_list_sites():
+    lines = [f"{s['id']}: {s['name']} (Bortle {s.get('bortle') or 'unknown'})" for s in _profile["sites"]]
+    return "\n".join(lines) + f"\nDefault site: {_profile['default_site']}"
+
+
+def tool_get_conditions(site=None, date=None):
+    s, night = _night(site, date)
+    dark = night["dark"]
+    out = [f"Site: {s['name']}"]
+    out.append(f"Astronomical dark: {sd.hhmm(dark[0])}-{sd.hhmm(dark[1])}" if dark
+               else "Astronomical dark: none in the window")
+    clouds = sd.fetch_clouds(s["latitude"]["decimal"], s["longitude"]["decimal"],
+                             _profile["timezone"], dark)
+    if clouds:
+        out.append(f"Sky: {sd.cloud_word(clouds['avg'])} ({clouds['avg']:.0f}% average cloud cover); "
+                   f"clearest around {sd.hhmm(clouds['best_hour'])} ({clouds['best']:.0f}%)")
+    else:
+        out.append("Sky: cloud forecast unavailable for that date")
+    moon = night["moon"]
+    brightness = "faint" if moon["illum"] < 0.25 else "moderate" if moon["illum"] < 0.6 else "bright"
+    glare = ("it will wash out faint deep-sky objects near it" if brightness == "bright"
+             else "little effect on deep-sky viewing")
+    out.append(f"Moon: {brightness}, {sd.moon_line(moon)}; {glare}")
+    return "\n".join(out)
+
+
+def tool_get_visible_objects(site=None, date=None, kind="all", limit=8):
+    s, night = _night(site, date)
+    try:
+        limit = max(1, min(int(limit), 12))
+    except (TypeError, ValueError):
+        limit = 8
+    targets = night["targets"]
+    visible = [x for x in targets if x["status"] == "visible"]
+    bright = sorted([x for x in visible if x["kind"] in ("planet", "moon")], key=lambda x: -x["peak_alt"])
+    bright = sorted(bright, key=lambda x: (RATING_RANK[_rating(x)], -x["peak_alt"]))
+    dso = sorted([x for x in visible if x["kind"] == "dso"],
+                 key=lambda x: (RATING_RANK[_rating(x)], -x["peak_alt"]))
+    chosen = {"planets": bright, "deepsky": dso}.get(kind, bright + dso)[:limit]
+    out = [f"Visible from {s['name']} (clear of the horizon mask), best first:"]
+    out += [f"- {_describe(x)}" for x in chosen]
+    if len(out) == 1:
+        out.append("- nothing")
+    blocked = [x["name"] for x in targets if x["status"] == "blocked"]
+    if blocked:
+        out.append("Blocked by trees/house: " + ", ".join(blocked))
+    return "\n".join(out)
+
+
+def tool_get_object_details(name, site=None, date=None):
+    s, night = _night(site, date)
+    matches = [x for x in night["targets"] if name.lower() in x["name"].lower()]
+    if not matches:
+        raise ToolError(f"No object matching '{name}'. Try a planet, the Moon, or a Messier number like M31.")
+    x = matches[0]
+    if x["status"] == "visible":
+        text = f"{_describe(x)}."
+    elif x["status"] == "blocked":
+        text = (f"{x['name']} is blocked by trees or the house: it only reaches {x['peak_alt']:.0f} degrees "
+                f"toward the {DIRECTIONS[sd.compass(x['peak_az'])]}, but the horizon mask there is "
+                f"{x['needed']:.0f} degrees.")
+    else:
+        text = f"{x['name']} is not above the horizon in the viewing window."
+    if x["extra"].get("radec"):
+        text += f" {x['extra']['type']}; {x['extra']['radec']}."
+    return text
+
+
+TOOLS = {
+    "list_sites": tool_list_sites,
+    "get_conditions": tool_get_conditions,
+    "get_visible_objects": tool_get_visible_objects,
+    "get_object_details": tool_get_object_details,
+}
+
+_SITE = {"type": "string", "description": "Site id: home, darksite or baa. Defaults to the user's default site."}
+_DATE = {"type": "string", "description": "Evening date YYYY-MM-DD. Omit for tonight."}
+
+TOOL_SPECS = [
+    {"type": "function", "function": {
+        "name": "list_sites", "description": "List the observing sites and the default site.",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {
+        "name": "get_conditions",
+        "description": "Darkness window, cloud forecast and Moon phase for a night at a site.",
+        "parameters": {"type": "object", "properties": {"site": _SITE, "date": _DATE}}}},
+    {"type": "function", "function": {
+        "name": "get_visible_objects",
+        "description": "Planets, Moon and deep-sky objects visible that night (already clear of "
+                       "trees and house), best first, with times, peak height and direction.",
+        "parameters": {"type": "object", "properties": {
+            "site": _SITE, "date": _DATE,
+            "kind": {"type": "string", "enum": ["all", "planets", "deepsky"]},
+            "limit": {"type": "integer", "description": "Max objects to return (default 8)."}}}}},
+    {"type": "function", "function": {
+        "name": "get_object_details",
+        "description": "Details for one object by name (e.g. Saturn, Moon, M31, Orion): visibility, "
+                       "times, and RA/Dec for the GoTo controller.",
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string", "description": "Object name or catalog id."},
+            "site": _SITE, "date": _DATE}, "required": ["name"]}}},
+]
+
+
+def run_tool(name, args):
+    fn = TOOLS.get(name)
+    if fn is None:
+        return f"Error: unknown tool '{name}'. Available: {', '.join(TOOLS)}"
+    try:
+        return fn(**(args or {}))
+    except ToolError as exc:
+        return f"Error: {exc}"
+    except TypeError as exc:   # the model passed arguments the tool does not accept
+        return f"Error: bad arguments for {name}: {exc}"
+    except Exception as exc:
+        return f"Error: {name} failed: {exc}"
+
+
+# --- Agent loop -------------------------------------------------------------
+def chat(messages, model, host, num_ctx):
+    payload = {"model": model, "stream": False, "think": False, "keep_alive": KEEP_ALIVE,
+               "tools": TOOL_SPECS, "messages": messages,
+               "options": {"num_ctx": num_ctx, "temperature": 0.2}}
+    req = urllib.request.Request(f"{host}/api/chat", data=json.dumps(payload).encode(),
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=600) as r:
+        return json.load(r)["message"]
+
+
+def unload(model, host):
+    """Free the model's memory when the run is over (the laptop has 8 GB)."""
+    try:
+        req = urllib.request.Request(f"{host}/api/generate", data=json.dumps(
+            {"model": model, "keep_alive": 0}).encode(), headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=30).read()
+    except Exception:
+        pass
+
+
+def run_agent(question, model, host, num_ctx, max_steps, verbose):
+    messages = [{"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": question}]
+    try:
+        for step in range(max_steps):
+            reply = chat(messages, model, host, num_ctx)
+            messages.append(reply)
+            calls = reply.get("tool_calls") or []
+            if not calls:
+                return (reply.get("content") or "").strip() or "(the model returned no answer)"
+            for call in calls:
+                fn = call["function"]
+                args = fn.get("arguments") or {}
+                if isinstance(args, str):
+                    try:
+                        args = json.loads(args)
+                    except ValueError:
+                        args = {}
+                result = run_tool(fn["name"], args)
+                if verbose:
+                    print(f"[step {step + 1}] {fn['name']}({json.dumps(args)})\n"
+                          + "\n".join("    " + ln for ln in result.splitlines()), file=sys.stderr)
+                messages.append({"role": "tool", "tool_name": fn["name"], "content": result})
+        return "(stopped: the model used all its steps without giving an answer)"
+    except Exception as exc:
+        return f"(agent failed: {exc}. Is Ollama running? Try sky_digest.py for the plain digest.)"
+    finally:
+        unload(model, host)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Sky Events agent")
+    parser.add_argument("question", nargs="*", help=f"what to ask (default: '{DEFAULT_QUESTION}')")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--ollama-host", default=OLLAMA_HOST)
+    parser.add_argument("--num-ctx", type=int, default=NUM_CTX)
+    parser.add_argument("--max-steps", type=int, default=MAX_STEPS)
+    parser.add_argument("--verbose", action="store_true", help="show each tool call and result")
+    args = parser.parse_args()
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+    question = " ".join(args.question) or DEFAULT_QUESTION
+    print(run_agent(question, args.model, args.ollama_host, args.num_ctx, args.max_steps, args.verbose))
+
+
+if __name__ == "__main__":
+    main()
