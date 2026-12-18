@@ -160,8 +160,8 @@ Start very simple and run it by hand before adding a schedule.
 
 - [x] Install Ollama on the laptop and pull `qwen3.5:4b`
 - [x] Write the starter script: positions, horizon check, moon, weather and model intro
-- [ ] Run it on the laptop and read its digest, working in VS Code with Claude Code
-- [ ] Set the real location in `profile.json` (now a placeholder location)
+- [x] Run it on the laptop and read its digest, working in VS Code with Claude Code
+- [x] Set the real location in `profile.json` (Home, Dark Site and the BAA dark-sky observatory, Dec 18, 2026)
 - [ ] Map the front-yard horizon mask in daylight and replace the 20° placeholder
 - [ ] Add event sources: occultations, comets, conjunctions
 - [ ] Add the observing log and already-sent list

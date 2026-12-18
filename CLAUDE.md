@@ -17,7 +17,13 @@ A daily agent, run on Vic's Windows laptop with a local model, that says what is
 ## Files
 
 - `profile.json`: the observer profile read on every run. Three sites (`home`, `darksite`, `baa`), each with decimal and DMS coordinates, Bortle class and a horizon mask. West longitudes are negative. The horizon masks are still the 20° placeholder in every direction.
-- `docs/PRD.md`: the plan. `sky_digest.py` is planned but does **not exist in this repo yet**; the PRD checklist marks it written, but it was not found on this machine.
+- `sky_digest.py`: the starter script (written Dec 18, 2026). Loads the profile, computes darkness, Moon and target positions with Skyfield, applies the horizon mask, fetches clouds from Open-Meteo, and asks Ollama for a short intro. Options: `--site <id>`, `--date YYYY-MM-DD`, `--no-model`. A full run takes about 2 minutes on this laptop, mostly the model.
+- `data/`: Skyfield's downloaded `de421.bsp` ephemeris (git-ignored; re-downloaded on first run).
+- `docs/PRD.md`: the plan, with the checklist of what's done.
+
+Known limits: the 19 deep-sky coordinates were typed from memory and need checking against a catalog; the horizon masks are placeholders; the 4B model sometimes writes odd or slightly wrong intro lines, so give it plain-language facts (e.g. "overcast") rather than numbers to interpret.
+
+When testing, use `--site baa` (a public location) so no personal coordinates go to Open-Meteo.
 
 ## Conventions
 
