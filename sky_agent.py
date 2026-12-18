@@ -15,10 +15,11 @@ import argparse
 import json
 import sys
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import sky_digest as sd
+import sky_comets as sc
 import sky_events as ev
 
 DEFAULT_MODEL = sd.DEFAULT_MODEL
@@ -33,7 +34,9 @@ SYSTEM_PROMPT = (
     "NY with an 8-inch telescope on a GoTo mount. Use the tools to look up every fact. Never state "
     "a time, position, weather condition or object detail that a tool did not give you. Call tools "
     "before answering. For a nightly report, call get_conditions, then get_visible_objects. For "
-    "questions about upcoming conjunctions or occultations, call get_upcoming_events. If the "
+    "questions about upcoming conjunctions or occultations, call get_upcoming_events. For "
+    "questions about comets, call get_bright_comets; if it says none, say plainly that no comet "
+    "is bright enough tonight. If the "
     "sky is cloudy or overcast, say observing looks poor. Use each object's rating and Moon note "
     "exactly as the tool words them; never contradict them. Suggest one or two best targets and, "
     "only if the data supports it, which site to use. Keep the answer under 150 words, plain "
@@ -58,17 +61,36 @@ def _site(site_id):
                     + ", ".join(s["id"] for s in _profile["sites"]))
 
 
+def _parse_date(date_str):
+    """Validate a date the model passed. The model does not know today's date, so reject
+    anything in the past instead of silently answering for the wrong night."""
+    if not date_str:
+        return None
+    try:
+        d = date.fromisoformat(str(date_str))
+    except ValueError:
+        raise ToolError("date must look like 2026-12-20")
+    today = datetime.now(_tz).date()
+    if d < today - timedelta(days=1):
+        raise ToolError(f"{date_str} is in the past; today is {today}. Omit date to mean tonight.")
+    if d > today + timedelta(days=400):
+        raise ToolError("date is too far ahead")
+    now = datetime.now(_tz)
+    tonight = now.date() if now.hour >= sd.NIGHT_START_HOUR else now.date() - timedelta(days=1)
+    return None if d == tonight else d   # naming tonight's date means "tonight"
+
+
+def _label(evening):
+    """Human label for the night a report covers, e.g. 'Fri Dec 18, 2026'."""
+    now = datetime.now(_tz)
+    d = evening or (now.date() if now.hour >= sd.NIGHT_START_HOUR else now.date() - timedelta(days=1))
+    return d.strftime("%a %b %d, %Y")
+
+
 def _night(site_id, date_str):
     site = _site(site_id)
-    evening = None
-    if date_str:
-        try:
-            evening = date.fromisoformat(date_str)
-        except ValueError:
-            raise ToolError("date must look like 2026-12-20")
-        if abs((evening - date.today()).days) > 400:
-            raise ToolError("date is too far from today")
-    key = (site["id"], date_str or "tonight")
+    evening = _parse_date(date_str)
+    key = (site["id"], str(evening) if evening else "tonight")
     if key not in _cache:
         _cache[key] = (site, sd.compute(site, _tz, evening))
     return _cache[key]
@@ -149,7 +171,7 @@ def tool_list_sites():
 def tool_get_conditions(site=None, date=None):
     s, night = _night(site, date)
     dark = night["dark"]
-    out = [f"Site: {s['name']}"]
+    out = [f"Site: {s['name']}; night of {_label(_parse_date(date))}"]
     out.append(f"Astronomical dark: {sd.hhmm(dark[0])}-{sd.hhmm(dark[1])}" if dark
                else "Astronomical dark: none in the window")
     clouds = sd.fetch_clouds(s["latitude"]["decimal"], s["longitude"]["decimal"],
@@ -237,7 +259,28 @@ def tool_get_upcoming_events(site=None, days=30, kind="all"):
     return "\n".join(out)
 
 
+def tool_get_bright_comets(site=None, date=None, max_magnitude=10):
+    s, _ = _site(site), None
+    try:
+        limit = max(4.0, min(float(max_magnitude), sc.MAX_MAG_CAP))
+    except (TypeError, ValueError):
+        limit = sc.DEFAULT_MAX_MAG
+    evening = _parse_date(date)
+    res = sc.find_comets(s, _tz, evening, limit)
+    out = [f"Comets brighter than magnitude {limit:g} visible from {s['name']} on the night of "
+           f"{_label(evening)} (brightness from JPL Horizons; {res.get('candidates', 0)} comets are "
+           f"above the horizon):"]
+    bn = sc.bortle_number(s)
+    out += [f"- {sc.describe(c, s['name'], bn)}" for c in res["comets"][:5]]
+    if not res["comets"]:
+        out.append(f"- none. No comet is predicted to be brighter than magnitude {limit:g} that night.")
+    out.append("(Magnitudes are predictions; real comets can be 1-2 magnitudes off, and diffuse "
+               "comets look fainter than their number.)")
+    return "\n".join(out)
+
+
 TOOLS = {
+    "get_bright_comets": tool_get_bright_comets,
     "list_sites": tool_list_sites,
     "get_conditions": tool_get_conditions,
     "get_visible_objects": tool_get_visible_objects,
@@ -246,7 +289,8 @@ TOOLS = {
 }
 
 _SITE = {"type": "string", "description": "Site id: home, darksite or baa. Defaults to the user's default site."}
-_DATE = {"type": "string", "description": "Evening date YYYY-MM-DD. Omit for tonight."}
+_DATE = {"type": "string", "description": "Evening date YYYY-MM-DD, today or later. OMIT for tonight; "
+                                          "never guess a date."}
 
 TOOL_SPECS = [
     {"type": "function", "function": {
@@ -271,6 +315,14 @@ TOOL_SPECS = [
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string", "description": "Object name or catalog id."},
             "site": _SITE, "date": _DATE}, "required": ["name"]}}},
+    {"type": "function", "function": {
+        "name": "get_bright_comets",
+        "description": "Comets bright enough to observe tonight from a site, brightest first, with "
+                       "JPL's predicted magnitude, constellation, times and RA/Dec. Slow (about a minute).",
+        "parameters": {"type": "object", "properties": {
+            "site": _SITE, "date": _DATE,
+            "max_magnitude": {"type": "number",
+                              "description": "Faintest magnitude to include (default 10; 12 for a dark site)."}}}}},
     {"type": "function", "function": {
         "name": "get_upcoming_events",
         "description": "Upcoming conjunctions (planets or the Moon passing close together) and "
@@ -319,7 +371,10 @@ def unload(model, host):
 
 
 def run_agent(question, model, host, num_ctx, max_steps, verbose):
-    messages = [{"role": "system", "content": SYSTEM_PROMPT},
+    today = datetime.now(_tz)
+    system = (SYSTEM_PROMPT + f" Today is {today:%A %Y-%m-%d} (local time). Leave the date argument "
+              "out of tool calls unless the user names a specific future date.")
+    messages = [{"role": "system", "content": system},
                 {"role": "user", "content": question}]
     try:
         for step in range(max_steps):
