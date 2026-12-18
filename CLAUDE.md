@@ -26,6 +26,7 @@ A daily agent, run on Vic's Windows laptop with a local model, that says what is
 - Agent date handling: the model does not know today's date, so the system prompt states it, tool date arguments in the past are rejected, and reports name the night they cover. Keep that when adding tools.
 - `data/`: Skyfield's downloaded `de421.bsp` ephemeris (git-ignored; re-downloaded on first run).
 - `docs/PRD.md`: the plan, with the checklist of what's done.
+- `docs/horizon-mask-guide.md`: a plain-language, user-facing guide to measuring a horizon mask (iPhone photo ring, or phone-app sweep). Written so club members can follow it; keep it free of personal details. The mask is 36 heights, one per 10 degrees of true-north azimuth, stored per site in `profile.json` under `horizon_mask_deg`.
 
 Known limits: the 19 deep-sky coordinates were typed from memory and need checking against a catalog; the horizon masks are placeholders; the 4B model sometimes writes odd or slightly wrong intro lines, so give it plain-language facts (e.g. "overcast") rather than numbers to interpret.
 
