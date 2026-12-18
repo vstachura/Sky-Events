@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 import sky_digest as sd
+import sky_events as ev
 
 DEFAULT_MODEL = sd.DEFAULT_MODEL
 OLLAMA_HOST = sd.OLLAMA_HOST
@@ -31,7 +32,8 @@ SYSTEM_PROMPT = (
     "You are Sky Events, a personal observing assistant for an amateur astronomer near Buffalo, "
     "NY with an 8-inch telescope on a GoTo mount. Use the tools to look up every fact. Never state "
     "a time, position, weather condition or object detail that a tool did not give you. Call tools "
-    "before answering. For a nightly report, call get_conditions, then get_visible_objects. If the "
+    "before answering. For a nightly report, call get_conditions, then get_visible_objects. For "
+    "questions about upcoming conjunctions or occultations, call get_upcoming_events. If the "
     "sky is cloudy or overcast, say observing looks poor. Use each object's rating and Moon note "
     "exactly as the tool words them; never contradict them. Suggest one or two best targets and, "
     "only if the data supports it, which site to use. Keep the answer under 150 words, plain "
@@ -72,10 +74,7 @@ def _night(site_id, date_str):
     return _cache[key]
 
 
-DIRECTIONS = {"N": "north", "NNE": "north-northeast", "NE": "northeast", "ENE": "east-northeast",
-              "E": "east", "ESE": "east-southeast", "SE": "southeast", "SSE": "south-southeast",
-              "S": "south", "SSW": "south-southwest", "SW": "southwest", "WSW": "west-southwest",
-              "W": "west", "WNW": "west-northwest", "NW": "northwest", "NNW": "north-northwest"}
+DIRECTIONS = sd.DIRECTION_WORDS
 RATING_RANK = {"GOOD": 0, "FAIR": 1, "POOR": 2, "-": 3}
 
 
@@ -210,11 +209,40 @@ def tool_get_object_details(name, site=None, date=None):
     return text
 
 
+_event_cache = {}
+
+
+def tool_get_upcoming_events(site=None, days=30, kind="all"):
+    s = _site(site)
+    try:
+        days = max(1, min(int(days), ev.MAX_DAYS))
+    except (TypeError, ValueError):
+        days = 30
+    key = (s["id"], days)
+    if key not in _event_cache:
+        _event_cache[key] = ev.find_events(s, _tz, days)
+    events = _event_cache[key]
+    wanted = {"conjunctions": "conjunction", "occultations": "occultation"}.get(kind)
+    if wanted:
+        events = [e for e in events if e["type"] == wanted]
+    seen = [e for e in events if e["observable"]]
+    out = [f"Upcoming {kind if wanted else 'conjunctions and Moon occultations'} for {s['name']}, "
+           f"next {days} days (soonest first):"]
+    out += [f"- {ev.describe(e, s['name'], _tz)}" for e in seen[:8]]
+    if not seen:
+        out.append("- none observable from this site")
+    hidden = len(events) - len(seen)
+    if hidden:
+        out.append(f"({hidden} more event(s) happen but are not observable from this site.)")
+    return "\n".join(out)
+
+
 TOOLS = {
     "list_sites": tool_list_sites,
     "get_conditions": tool_get_conditions,
     "get_visible_objects": tool_get_visible_objects,
     "get_object_details": tool_get_object_details,
+    "get_upcoming_events": tool_get_upcoming_events,
 }
 
 _SITE = {"type": "string", "description": "Site id: home, darksite or baa. Defaults to the user's default site."}
@@ -243,6 +271,15 @@ TOOL_SPECS = [
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string", "description": "Object name or catalog id."},
             "site": _SITE, "date": _DATE}, "required": ["name"]}}},
+    {"type": "function", "function": {
+        "name": "get_upcoming_events",
+        "description": "Upcoming conjunctions (planets or the Moon passing close together) and "
+                       "occultations (the Moon covering a planet or bright star) that can be "
+                       "observed from a site, soonest first, with times in local time.",
+        "parameters": {"type": "object", "properties": {
+            "site": _SITE,
+            "days": {"type": "integer", "description": "How many days ahead to search (default 30, max 90)."},
+            "kind": {"type": "string", "enum": ["all", "conjunctions", "occultations"]}}}}},
 ]
 
 

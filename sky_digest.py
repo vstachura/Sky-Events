@@ -70,6 +70,10 @@ DEEP_SKY = [
 
 COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
            "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
+DIRECTION_WORDS = {"N": "north", "NNE": "north-northeast", "NE": "northeast", "ENE": "east-northeast",
+                   "E": "east", "ESE": "east-southeast", "SE": "southeast", "SSE": "south-southeast",
+                   "S": "south", "SSW": "south-southwest", "SW": "southwest", "WSW": "west-southwest",
+                   "W": "west", "WNW": "west-northwest", "NW": "northwest", "NNW": "north-northwest"}
 
 
 # --- Helpers ----------------------------------------------------------------
