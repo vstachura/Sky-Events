@@ -12,7 +12,7 @@ or fainter, and a large diffuse comet looks fainter than its number. Treat the l
 
 Usage:
     python sky_comets.py --site baa                 # tonight, comets brighter than mag 10
-    python sky_comets.py --site darksite --max-mag 12
+    python sky_comets.py --site baa --max-mag 12
 """
 import argparse
 import json

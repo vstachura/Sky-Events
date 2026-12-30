@@ -39,8 +39,8 @@ CHARS_PER_TOKEN = 3.2  # rough size estimate for JSON text (checked against Olla
 MAX_TOOL_CHARS = 2500  # safety cap on one tool result; normal results are well under this
 
 SYSTEM_PROMPT = (
-    "You are Sky Events, a personal observing assistant for an amateur astronomer near Buffalo, "
-    "NY with an 8-inch telescope on a GoTo mount. Use the tools to look up every fact. Never state "
+    "You are Sky Events, a personal observing assistant for an amateur astronomer using a "
+    "visual telescope on a GoTo mount. Use the tools to look up every fact. Never state "
     "a time, position, weather condition or object detail that a tool did not give you. Call tools "
     "before answering. For a nightly report, call get_conditions, then get_visible_objects, then recommend_site. "
     "For which site to observe from, call recommend_site. For "
@@ -404,7 +404,8 @@ TOOLS = {
     "get_upcoming_events": tool_get_upcoming_events,
 }
 
-_SITE = {"type": "string", "description": "Site id: home, darksite or baa. Defaults to the user's default site."}
+_SITE = {"type": "string", "description": "Site id: " + ", ".join(s["id"] for s in _profile["sites"])
+         + ". Defaults to the user's default site."}
 _DATE = {"type": "string", "description": "Evening date YYYY-MM-DD, today or later. OMIT for tonight; "
                                           "never guess a date."}
 

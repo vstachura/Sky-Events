@@ -1,5 +1,5 @@
 @echo off
-rem Runs the Sky Events digest. Double-click it, or pass options: run_digest.bat --site darksite
+rem Runs the Sky Events digest. Double-click it, or pass options: run_digest.bat --site baa
 rem Add /nopause as the first option when a scheduler runs it, so the window does not wait for a key.
 setlocal
 chcp 65001 >nul

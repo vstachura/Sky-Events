@@ -2,7 +2,7 @@
 
 Dec 17, 2026 · @Vic
 
-> Markdown copy of `Sky Events Agent Project Plan.docx`. The `.docx` is the original; this file is the working copy that Claude Code and Git can read and diff.
+> The working copy of the project plan, written as Markdown so Claude Code and Git can read and diff it.
 
 ## Overview
 
@@ -102,7 +102,7 @@ A horizon mask lets the agent say whether an object will clear the trees and hou
 - Save it as a simple table of direction and minimum altitude in the profile.
 - Have Skyfield compute each object's direction and altitude through the night, then check it against the mask.
 
-Example output: "Cassiopeia is in your clear patch from 8 to 11 pm; Mercury never gets above your trees." A second, mostly open mask can cover the the dark site.
+Example output: "Cassiopeia is in your clear patch from 8 to 11 pm; Mercury never gets above your trees." A second, mostly open mask can cover the dark site.
 
 Until the yard is measured, `profile.json` uses a placeholder of 20° in every direction.
 
@@ -161,7 +161,7 @@ Start very simple and run it by hand before adding a schedule.
 - [x] Install Ollama on the laptop and pull `qwen3.5:4b`
 - [x] Write the starter script: positions, horizon check, moon, weather and model intro
 - [x] Run it on the laptop and read its digest, working in VS Code with Claude Code
-- [x] Set the real location in `profile.json` (Home, Dark Site and the BAA dark-sky observatory, Dec 18, 2026)
+- [x] Set the real location in `profile.json` (a home site, a dark site and the BAA dark-sky observatory, Dec 18, 2026)
 - [ ] Map the front-yard horizon mask in daylight and replace the 20° placeholder
 - [ ] Add event sources: occultations, comets, conjunctions
 - [ ] Add the observing log and already-sent list

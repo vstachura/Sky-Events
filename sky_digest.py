@@ -13,7 +13,7 @@ Each run:
 
 Usage:
     python sky_digest.py                    # default site from profile.json, tonight
-    python sky_digest.py --site darksite     # another site id from profile.json
+    python sky_digest.py --site darksite   # another site id from profile.json
     python sky_digest.py --date 2026-12-20  # the night starting on that evening
     python sky_digest.py --no-model         # skip the model intro
 """
@@ -100,7 +100,11 @@ def fmt_ra_dec(ra_hours, dec_deg):
 
 
 def load_profile():
-    return json.loads((ROOT / "profile.json").read_text(encoding="utf-8"))
+    path = ROOT / "profile.json"
+    if not path.exists():
+        sys.exit("profile.json not found. Copy profile.example.json to profile.json and put in your "
+                 "own sites (profile.json holds your coordinates, so it is never committed).")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def pick_site(profile, site_id):
