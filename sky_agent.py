@@ -13,7 +13,9 @@ Usage:
 """
 import argparse
 import json
+import re
 import sys
+import time
 import urllib.request
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -28,8 +30,12 @@ DEFAULT_MODEL = sd.DEFAULT_MODEL
 OLLAMA_HOST = sd.OLLAMA_HOST
 DEFAULT_QUESTION = "Give me tonight's observing report."
 MAX_STEPS = 6          # model round trips before giving up
+RUN_LOG = sd.ROOT / "data" / "agent_runs.jsonl"   # one line per run; data/ is git-ignored
 NUM_CTX = 4096         # keep small: the laptop has 8 GB of RAM
 KEEP_ALIVE = "3m"      # keep the model loaded between loop steps, unload at the end
+CTX_WARN = 0.85        # warn when the prompt fills this fraction of the context window
+CHARS_PER_TOKEN = 3.2  # rough size estimate for JSON text (checked against Ollama's own count)
+MAX_TOOL_CHARS = 2500  # safety cap on one tool result; normal results are well under this
 
 SYSTEM_PROMPT = (
     "You are Sky Events, a personal observing assistant for an amateur astronomer near Buffalo, "
@@ -413,12 +419,20 @@ TOOL_SPECS = [
 ]
 
 
+def _cap(text):
+    """Cut an over-long tool result at a line break so it cannot crowd out the context."""
+    if len(text) <= MAX_TOOL_CHARS:
+        return text
+    cut = text[:MAX_TOOL_CHARS].rsplit("\n", 1)[0]
+    return cut + "\n(output shortened to fit the model's memory; ask for fewer days or items)"
+
+
 def run_tool(name, args):
     fn = TOOLS.get(name)
     if fn is None:
         return f"Error: unknown tool '{name}'. Available: {', '.join(TOOLS)}"
     try:
-        return fn(**(args or {}))
+        return _cap(fn(**(args or {})))
     except ToolError as exc:
         return f"Error: {exc}"
     except TypeError as exc:   # the model passed arguments the tool does not accept
@@ -435,7 +449,12 @@ def chat(messages, model, host, num_ctx):
     req = urllib.request.Request(f"{host}/api/chat", data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=600) as r:
-        return json.load(r)["message"]
+        return json.load(r)   # whole reply: "message" plus token counts
+
+
+def estimate_tokens(messages):
+    """Rough size of what the model is sent: every message plus the tool definitions."""
+    return round((len(json.dumps(messages)) + len(json.dumps(TOOL_SPECS))) / CHARS_PER_TOKEN)
 
 
 def unload(model, host):
@@ -448,20 +467,126 @@ def unload(model, host):
         pass
 
 
+# --- Checking the answer ----------------------------------------------------
+# The model words the answer, and nothing else audits it. These checks are plain Python:
+# they cannot prove an answer right, but they catch the failures seen so far (a skipped
+# tool, a figure the tools never gave).
+TOPIC_TOOLS = {   # word in the question or answer -> tools that must have been called
+    "eclipse": ("get_upcoming_eclipses",),
+    "comet": ("get_bright_comets",),
+    "conjunction": ("get_upcoming_events",),
+    "occultation": ("get_upcoming_events", "get_asteroid_occultations"),
+    "asteroid": ("get_asteroid_occultations",),
+}
+FIGURE = re.compile(r"(\d{1,2}:\d{2})|(\d+(?:\.\d+)?)\s*(%|degrees|°|km|hours?\b|h\b|magnitude|mag\b)")
+
+
+def missing_tools(question, answer, called):
+    """Tools the question or answer calls for that the model never called: [(tool, reason)]."""
+    called = set(called)
+    out = []
+    if question == DEFAULT_QUESTION:
+        out += [(t, "the nightly report needs it") for t in ("get_conditions", "get_visible_objects")
+                if t not in called]
+    text = (question + " " + answer).lower()
+    for word, tools in TOPIC_TOOLS.items():
+        if word in text and not called.intersection(tools):
+            out.append((tools[0], f"the {word} topic came up"))
+    seen = set()
+    return [(t, r) for t, r in out if not (t in seen or seen.add(t))]
+
+
+def check_answer(question, answer, calls, results):
+    """Return a list of plain-words problems found in the answer (empty means none found)."""
+    problems = []
+    for tool, reason in missing_tools(question, answer, [n for n, _ in calls]):
+        problems.append(f"{tool} was never called although {reason}, so that part is unchecked")
+    known = " ".join(results) + " " + question
+    unverified = []
+    for m in FIGURE.finditer(answer):
+        figure = m.group(1) or m.group(2)
+        if not re.search(r"(?<![\d.:])" + re.escape(figure) + r"(?![\d])", known):
+            unverified.append(m.group(0).strip())
+    if unverified:
+        problems.append("figures in the answer that no tool returned: " + ", ".join(sorted(set(unverified))))
+    return problems
+
+
+def _log_run(record):
+    try:
+        RUN_LOG.parent.mkdir(exist_ok=True)
+        with open(RUN_LOG, "a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError as exc:
+        print(f"[log] could not write {RUN_LOG}: {exc}", file=sys.stderr)
+
+
+# --- Running ----------------------------------------------------------------
 def run_agent(question, model, host, num_ctx, max_steps, verbose):
+    """Run the loop. Returns a dict: text, status ('ok', 'checks' or 'failed'), problems."""
+    started = time.time()
     today = datetime.now(_tz)
     system = (SYSTEM_PROMPT + f" Today is {today:%A %Y-%m-%d} (local time). Leave the date argument "
               "out of tool calls unless the user names a specific future date.")
     messages = [{"role": "system", "content": system},
                 {"role": "user", "content": question}]
+    calls, results = [], []
+    problems = []
+    peak = 0
+    limit = int(num_ctx * CTX_WARN)
+    text, failed = "", False
+    forced = []          # tools Python ran itself because the model skipped them
+    step = 0
     try:
-        for step in range(max_steps):
-            reply = chat(messages, model, host, num_ctx)
+        while step < max_steps:
+            step += 1
+            # Ollama silently drops the oldest messages when the prompt is too long, so check
+            # before sending. The estimate covers the whole prompt; Ollama's own count can be
+            # lower than the real size when it reuses cached text, so it is only a floor.
+            est = estimate_tokens(messages)
+            resp = chat(messages, model, host, num_ctx)
+            reply = resp["message"]
+            used = max(est, resp.get("prompt_eval_count") or 0)
+            peak = max(peak, used)
+            if used >= limit:
+                msg = (f"the model's memory was nearly full at step {step} (about {used} of "
+                       f"{num_ctx} tokens); older messages may have been dropped")
+                problems.append(msg)
+                print(f"[context] {msg}", file=sys.stderr)
+            if verbose:
+                print(f"[step {step}] estimate {est} tokens, Ollama counted "
+                      f"{resp.get('prompt_eval_count')}", file=sys.stderr)
             messages.append(reply)
-            calls = reply.get("tool_calls") or []
-            if not calls:
-                return (reply.get("content") or "").strip() or "(the model returned no answer)"
-            for call in calls:
+            tool_calls = reply.get("tool_calls") or []
+            if not tool_calls:
+                text = (reply.get("content") or "").strip()
+                if not text:
+                    text, failed = "(the model returned no answer)", True
+                    break
+                todo = [] if forced else missing_tools(question, text, [n for n, _ in calls])
+                if not todo:
+                    break
+                # The model skipped a tool the question needs. Run it here, drop the draft
+                # answer, and let the model write again with the result in front of it.
+                messages.pop()
+                site = next((a["site"] for _, a in reversed(calls) if a.get("site")), None)
+                fake = []
+                for tool, reason in todo:
+                    props = next(sp["function"]["parameters"]["properties"] for sp in TOOL_SPECS
+                                 if sp["function"]["name"] == tool)
+                    args = {"site": site} if site and "site" in props else {}
+                    result = run_tool(tool, args)
+                    print(f"[check] model skipped {tool} ({reason}); ran it", file=sys.stderr)
+                    forced.append(tool)
+                    calls.append((tool, args))
+                    results.append(result)
+                    fake.append((tool, args, result))
+                messages.append({"role": "assistant", "content": "", "tool_calls": [
+                    {"function": {"name": t, "arguments": a}} for t, a, _ in fake]})
+                messages += [{"role": "tool", "tool_name": t, "content": r} for t, _, r in fake]
+                step -= 1    # the forced round does not use up one of the model's steps
+                continue
+            for call in tool_calls:
                 fn = call["function"]
                 args = fn.get("arguments") or {}
                 if isinstance(args, str):
@@ -470,15 +595,33 @@ def run_agent(question, model, host, num_ctx, max_steps, verbose):
                     except ValueError:
                         args = {}
                 result = run_tool(fn["name"], args)
+                calls.append((fn["name"], args))
+                results.append(result)
                 if verbose:
-                    print(f"[step {step + 1}] {fn['name']}({json.dumps(args)})\n"
+                    print(f"[step {step}] {fn['name']}({json.dumps(args)})\n"
                           + "\n".join("    " + ln for ln in result.splitlines()), file=sys.stderr)
                 messages.append({"role": "tool", "tool_name": fn["name"], "content": result})
-        return "(stopped: the model used all its steps without giving an answer)"
+        else:
+            text, failed = "(stopped: the model used all its steps without giving an answer)", True
     except Exception as exc:
-        return f"(agent failed: {exc}. Is Ollama running? Try sky_digest.py for the plain digest.)"
+        text, failed = f"(agent failed: {exc}. Is Ollama running? Try sky_digest.py for the plain digest.)", True
     finally:
         unload(model, host)
+
+    if not failed:
+        problems += check_answer(question, text, calls, results)
+    status = "failed" if failed else "checks" if problems else "ok"
+    print(f"[context] peak {peak} of {num_ctx} tokens", file=sys.stderr)
+    if problems and not failed:
+        text += ("\n\nCHECK THIS ANSWER, problems found:\n" + "\n".join(f"- {p}" for p in problems)
+                 + "\nSky facts to trust come from the tool results (run with --verbose) or sky_digest.py.")
+    _log_run({"time": today.isoformat(timespec="seconds"), "question": question, "model": model,
+              "seconds": round(time.time() - started), "status": status, "peak_tokens": peak,
+              "tools": [{"tool": n, "args": a} for n, a in calls], "problems": problems, "answer": text})
+    return {"text": text, "status": status, "problems": problems}
+
+
+EXIT_CODES = {"ok": 0, "failed": 1, "checks": 2}   # 2 = an answer, but flagged for a look
 
 
 def main():
@@ -494,7 +637,9 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     question = " ".join(args.question) or DEFAULT_QUESTION
-    print(run_agent(question, args.model, args.ollama_host, args.num_ctx, args.max_steps, args.verbose))
+    run = run_agent(question, args.model, args.ollama_host, args.num_ctx, args.max_steps, args.verbose)
+    print(run["text"])
+    sys.exit(EXIT_CODES[run["status"]])
 
 
 if __name__ == "__main__":
