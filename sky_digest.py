@@ -43,30 +43,20 @@ NIGHT_START_HOUR = 5       # before 05:00 local we are still in "last evening's"
 # --- Targets ----------------------------------------------------------------
 PLANETS = ["Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
 
-# 19 deep-sky objects: (name, catalog id, RA (h, m, s), Dec (d, m, s), type).
-# J2000 coordinates, rounded; good for finding objects, not for precision work.
-DEEP_SKY = [
-    ("Andromeda Galaxy",       "M31",       (0, 42, 44.3),  (41, 16, 9),   "galaxy"),
-    ("Triangulum Galaxy",      "M33",       (1, 33, 50.9),  (30, 39, 37),  "galaxy"),
-    ("Double Cluster",         "NGC 869/884", (2, 20, 0),   (57, 8, 0),    "open clusters"),
-    ("Pleiades",               "M45",       (3, 47, 24),    (24, 7, 0),    "open cluster"),
-    ("Crab Nebula",            "M1",        (5, 34, 31.9),  (22, 0, 52),   "supernova remnant"),
-    ("Orion Nebula",           "M42",       (5, 35, 17.3),  (-5, 23, 28),  "nebula"),
-    ("Beehive Cluster",        "M44",       (8, 40, 24),    (19, 40, 0),   "open cluster"),
-    ("Bode's Galaxy",          "M81",       (9, 55, 33.2),  (69, 3, 55),   "galaxy"),
-    ("Cigar Galaxy",           "M82",       (9, 55, 52.7),  (69, 40, 47),  "galaxy"),
-    ("Sombrero Galaxy",        "M104",      (12, 39, 59.4), (-11, 37, 23), "galaxy"),
-    ("Whirlpool Galaxy",       "M51",       (13, 29, 52.7), (47, 11, 43),  "galaxy"),
-    ("M3",                     "M3",        (13, 42, 11.6), (28, 22, 38),  "globular cluster"),
-    ("Hercules Cluster",       "M13",       (16, 41, 41.2), (36, 27, 37),  "globular cluster"),
-    ("M92",                    "M92",       (17, 17, 7.4),  (43, 8, 11),   "globular cluster"),
-    ("Trifid Nebula",          "M20",       (18, 2, 23),    (-23, 1, 48),  "nebula"),
-    ("Lagoon Nebula",          "M8",        (18, 3, 37),    (-24, 23, 12), "nebula"),
-    ("Omega Nebula",           "M17",       (18, 20, 47),   (-16, 10, 18), "nebula"),
-    ("Wild Duck Cluster",      "M11",       (18, 51, 5),    (-6, 16, 12),  "open cluster"),
-    ("Ring Nebula",            "M57",       (18, 53, 35.1), (33, 1, 45),   "planetary nebula"),
-    ("Dumbbell Nebula",        "M27",       (19, 59, 36.3), (22, 43, 16),  "planetary nebula"),
-]
+# Deep-sky targets: the Messier catalog (plus the Double Cluster) from catalog/messier.json, built from
+# OpenNGC by build_messier.py. J2000 coordinates; good for finding objects, not for precision work.
+CATALOG = ROOT / "catalog" / "messier.json"
+DEEP_SKY = json.loads(CATALOG.read_text(encoding="utf-8"))["objects"]
+DIGEST_DSO_LIMIT = 15      # the plain digest lists this many deep-sky objects, brightest first
+
+
+def dso_mag_limit(site):
+    """Faintest deep-sky magnitude worth listing for a site's sky (8-inch scope)."""
+    try:
+        bortle = float(str(site.get("bortle")).split("-")[0])
+    except ValueError:
+        bortle = 4.0   # unknown Bortle: assume a dark site (the BAA observatory)
+    return 10.5 if bortle <= 4 else 9.5
 
 COMPASS = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE",
            "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"]
@@ -103,9 +93,10 @@ def longest(run_list):
     return max(run_list, key=lambda r: r[1] - r[0]) if run_list else None
 
 
-def fmt_ra_dec(ra, dec):
-    sign = "-" if dec[0] < 0 else "+"
-    return f"RA {ra[0]:02d}h{ra[1]:02d}m  Dec {sign}{abs(dec[0]):02d}d{dec[1]:02d}'"
+def fmt_ra_dec(ra_hours, dec_deg):
+    h, m = divmod(round(ra_hours * 60), 60)
+    d, dm = divmod(round(abs(dec_deg) * 60), 60)
+    return f"RA {h % 24:02d}h{m:02d}m  Dec {'-' if dec_deg < 0 else '+'}{d:02d}d{dm:02d}'"
 
 
 def load_profile():
@@ -211,11 +202,16 @@ def compute(site, tz, evening):
                                bright_ok, mask, moon_app, moon_up_illum))
     targets.append(analyse("Moon", "moon", eph["moon"], observer, t, times,
                            bright_ok, mask, moon_app, None))
-    for name, cat, ra, dec, typ in DEEP_SKY:
-        star = Star(ra_hours=ra, dec_degrees=dec)
-        targets.append(analyse(f"{name} ({cat})" if name != cat else cat, "dso", star, observer, t, times,
+    limit = dso_mag_limit(site)
+    for o in DEEP_SKY:
+        if o["mag"] is not None and o["mag"] > limit:
+            continue   # too faint to be worth listing under this sky
+        star = Star(ra_hours=o["ra_hours"], dec_degrees=o["dec_deg"])
+        label = f"{o['name']} ({o['id']})" if o["name"] != o["id"] else o["id"]
+        targets.append(analyse(label, "dso", star, observer, t, times,
                                dark_ok, mask, moon_app, moon_up_illum,
-                               extra={"type": typ, "radec": fmt_ra_dec(ra, dec)}))
+                               extra={"type": o["type"], "radec": fmt_ra_dec(o["ra_hours"], o["dec_deg"]),
+                                      "mag": o["mag"], "size": o["size_arcmin"]}))
 
     dark_run = longest(runs(dark_ok))
     dark = (times[dark_run[0]], times[dark_run[1]]) if dark_run else None
@@ -288,18 +284,21 @@ def build_digest(site, result, clouds, evening_label):
     bright = sorted([x for x in visible if x["kind"] in ("planet", "moon")], key=lambda x: -x["peak_alt"])
     # Deep-sky objects washed out by a bright, nearby Moon sort below the clean ones.
     dso = sorted([x for x in visible if x["kind"] == "dso"],
-                 key=lambda x: (x.get("moon_sep", 180) < 60 and x.get("moon_lit", 0) > 0.5, -x["peak_alt"]))
+                 key=lambda x: (x.get("moon_sep", 180) < 60 and x.get("moon_lit", 0) > 0.5,
+                                x["extra"].get("mag") or 99, -x["peak_alt"]))
 
     lines += ["", "PLANETS AND MOON"]
     lines += [f"  {describe_visible(x)}" for x in bright] or ["  Nothing clears the horizon mask tonight."]
 
     lines += ["", "DEEP-SKY (for the GoTo hand controller)"]
-    for x in dso:
+    for x in dso[:DIGEST_DSO_LIMIT]:
         note = ""
         if "moon_sep" in x:
             note = f"   [Moon {x['moon_sep']:.0f}\u00b0 away, {x['moon_lit'] * 100:.0f}% lit]"
         lines.append(f"  {describe_visible(x)}{note}")
         lines.append(f"      {x['extra']['type']}; {x['extra']['radec']}")
+    if len(dso) > DIGEST_DSO_LIMIT:
+        lines.append(f"  (+{len(dso) - DIGEST_DSO_LIMIT} fainter objects also up; the brightest are listed)")
     if not dso:
         lines.append("  Nothing visible in the dark window.")
 
@@ -338,7 +337,8 @@ def model_facts(site, result, clouds, visible, blocked):
     if clouds:
         lines.append(f"Sky tonight: {cloud_word(clouds['avg'])} ({clouds['avg']:.0f}% cloud cover on average).")
     lines.append(f"Moon: {moon_line(result['moon'])}.")
-    top = sorted(visible, key=lambda x: (x["kind"] == "dso", -x["peak_alt"]))[:5]
+    top = sorted(visible, key=lambda x: (x["kind"] == "dso", x["extra"].get("mag") or 99
+                                         if x["kind"] == "dso" else -x["peak_alt"]))[:5]
     for x in top:
         lines.append(f"Visible: {x['name']} peaks at {x['peak_alt']:.0f} degrees in the "
                      f"{compass(x['peak_az'])} around {hhmm(x['peak_time'])}.")

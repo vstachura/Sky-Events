@@ -162,10 +162,20 @@ def _rating(x):
     return "GOOD" if alt >= 45 and clear_of_moon else "FAIR"
 
 
+def _brightness(mag):
+    """Plain-words brightness for a deep-sky object, so the model need not read magnitudes."""
+    if mag is None:
+        return ""
+    if mag < 6:
+        return "bright"
+    return "moderate" if mag < 8.5 else "faint"
+
+
 def _describe(x):
     """One plain-words line for a visible object."""
     hours = (x["end"] - x["start"]).total_seconds() / 3600
-    parts = [f"{x['name']}: rating {_rating(x)}" if x["kind"] != "moon" else "Moon: the Moon itself",
+    kind = f" ({x['extra']['type']}, {_brightness(x['extra'].get('mag'))})" if x["kind"] == "dso" else ""
+    parts = [f"{x['name']}{kind}: rating {_rating(x)}" if x["kind"] != "moon" else "Moon: the Moon itself",
              f"visible {sd.hhmm(x['start'])}-{sd.hhmm(x['end'])} (about {hours:.0f} h)"
              if hours >= 1.5 else f"visible only briefly, {sd.hhmm(x['start'])}-{sd.hhmm(x['end'])}",
              f"best at {sd.hhmm(x['peak_time'])}, {_height(x['peak_alt'])} in the sky "
@@ -213,7 +223,7 @@ def tool_get_visible_objects(site=None, date=None, kind="all", limit=8):
     bright = sorted([x for x in visible if x["kind"] in ("planet", "moon")], key=lambda x: -x["peak_alt"])
     bright = sorted(bright, key=lambda x: (RATING_RANK[_rating(x)], -x["peak_alt"]))
     dso = sorted([x for x in visible if x["kind"] == "dso"],
-                 key=lambda x: (RATING_RANK[_rating(x)], -x["peak_alt"]))
+                 key=lambda x: (RATING_RANK[_rating(x)], x["extra"].get("mag") or 99, -x["peak_alt"]))
     chosen = {"planets": bright, "deepsky": dso}.get(kind, bright + dso)[:limit]
     out = [f"Visible from {s['name']} (clear of the horizon mask), best first:"]
     out += [f"- {_describe(x)}" for x in chosen]
@@ -227,7 +237,9 @@ def tool_get_visible_objects(site=None, date=None, kind="all", limit=8):
 
 def tool_get_object_details(name, site=None, date=None):
     s, night = _night(site, date)
-    matches = [x for x in night["targets"] if name.lower() in x["name"].lower()]
+    # whole-word match, so "M1" finds M1 and not M10 or M100
+    word = re.compile(r"(?<![\w])" + re.escape(name.strip()) + r"(?![\w])", re.IGNORECASE)
+    matches = [x for x in night["targets"] if word.search(x["name"])]
     if not matches:
         raise ToolError(f"No object matching '{name}'. Try a planet, the Moon, or a Messier number like M31.")
     x = matches[0]

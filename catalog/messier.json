@@ -1,0 +1,987 @@
+{
+ "source": "OpenNGC (https://github.com/mattiaverga/OpenNGC), CC BY-SA 4.0, Mattia Verga and contributors; M45 and the Double Cluster added by hand; M40 and M102 omitted",
+ "epoch": "J2000",
+ "objects": [
+  {
+   "id": "M1",
+   "name": "Crab Nebula",
+   "type": "supernova remnant",
+   "ra_hours": 5.57555,
+   "dec_deg": 22.01447,
+   "mag": 8.4,
+   "size_arcmin": 8.0
+  },
+  {
+   "id": "M2",
+   "name": "M2",
+   "type": "globular cluster",
+   "ra_hours": 21.5575,
+   "dec_deg": -0.82331,
+   "mag": 6.25,
+   "size_arcmin": 8.4
+  },
+  {
+   "id": "M3",
+   "name": "M3",
+   "type": "globular cluster",
+   "ra_hours": 13.70312,
+   "dec_deg": 28.37544,
+   "mag": 6.39,
+   "size_arcmin": 16.2
+  },
+  {
+   "id": "M4",
+   "name": "M4",
+   "type": "globular cluster",
+   "ra_hours": 16.39317,
+   "dec_deg": -26.52553,
+   "mag": 5.4,
+   "size_arcmin": 28.2
+  },
+  {
+   "id": "M5",
+   "name": "M5",
+   "type": "globular cluster",
+   "ra_hours": 15.30938,
+   "dec_deg": 2.08269,
+   "mag": 5.95,
+   "size_arcmin": 15.0
+  },
+  {
+   "id": "M6",
+   "name": "Butterfly Cluster",
+   "type": "open cluster",
+   "ra_hours": 17.67243,
+   "dec_deg": -32.25417,
+   "mag": 4.2,
+   "size_arcmin": 15.6
+  },
+  {
+   "id": "M7",
+   "name": "Ptolemy's Cluster",
+   "type": "open cluster",
+   "ra_hours": 17.89755,
+   "dec_deg": -34.79283,
+   "mag": 3.3,
+   "size_arcmin": 22.2
+  },
+  {
+   "id": "M8",
+   "name": "Lagoon Nebula",
+   "type": "nebula",
+   "ra_hours": 18.06146,
+   "dec_deg": -24.38017,
+   "mag": 5.8,
+   "size_arcmin": 45.0
+  },
+  {
+   "id": "M9",
+   "name": "M9",
+   "type": "globular cluster",
+   "ra_hours": 17.31994,
+   "dec_deg": -18.51625,
+   "mag": 8.42,
+   "size_arcmin": 6.9
+  },
+  {
+   "id": "M10",
+   "name": "M10",
+   "type": "globular cluster",
+   "ra_hours": 16.9525,
+   "dec_deg": -4.09933,
+   "mag": 4.98,
+   "size_arcmin": 9.3
+  },
+  {
+   "id": "M11",
+   "name": "Amas de l'Ecu de Sobieski",
+   "type": "open cluster",
+   "ra_hours": 18.85166,
+   "dec_deg": -6.27003,
+   "mag": 5.8,
+   "size_arcmin": 9.0
+  },
+  {
+   "id": "M12",
+   "name": "M12",
+   "type": "globular cluster",
+   "ra_hours": 16.78737,
+   "dec_deg": -1.94783,
+   "mag": 6.07,
+   "size_arcmin": 11.1
+  },
+  {
+   "id": "M13",
+   "name": "Hercules Globular Cluster",
+   "type": "globular cluster",
+   "ra_hours": 16.6949,
+   "dec_deg": 36.46131,
+   "mag": 5.8,
+   "size_arcmin": 16.5
+  },
+  {
+   "id": "M14",
+   "name": "M14",
+   "type": "globular cluster",
+   "ra_hours": 17.62671,
+   "dec_deg": -3.24592,
+   "mag": 5.73,
+   "size_arcmin": 9.9
+  },
+  {
+   "id": "M15",
+   "name": "M15",
+   "type": "globular cluster",
+   "ra_hours": 21.49955,
+   "dec_deg": 12.16683,
+   "mag": 6.3,
+   "size_arcmin": 11.1
+  },
+  {
+   "id": "M16",
+   "name": "Eagle Nebula",
+   "type": "nebula",
+   "ra_hours": 18.31338,
+   "dec_deg": -13.80722,
+   "mag": 6.0,
+   "size_arcmin": 120.0
+  },
+  {
+   "id": "M17",
+   "name": "Checkmark Nebula",
+   "type": "nebula",
+   "ra_hours": 18.34642,
+   "dec_deg": -16.17153,
+   "mag": 7.0,
+   "size_arcmin": 12.6
+  },
+  {
+   "id": "M18",
+   "name": "M18",
+   "type": "open cluster",
+   "ra_hours": 18.33291,
+   "dec_deg": -17.10197,
+   "mag": 6.9,
+   "size_arcmin": 6.0
+  },
+  {
+   "id": "M19",
+   "name": "M19",
+   "type": "globular cluster",
+   "ra_hours": 17.0438,
+   "dec_deg": -26.26794,
+   "mag": 5.57,
+   "size_arcmin": 7.5
+  },
+  {
+   "id": "M20",
+   "name": "Trifid Nebula",
+   "type": "nebula",
+   "ra_hours": 18.04503,
+   "dec_deg": -22.97189,
+   "mag": 8.5,
+   "size_arcmin": 28.0
+  },
+  {
+   "id": "M21",
+   "name": "M21",
+   "type": "open cluster",
+   "ra_hours": 18.0704,
+   "dec_deg": -22.49006,
+   "mag": 5.9,
+   "size_arcmin": 6.0
+  },
+  {
+   "id": "M22",
+   "name": "M22",
+   "type": "globular cluster",
+   "ra_hours": 18.60672,
+   "dec_deg": -23.90342,
+   "mag": 5.1,
+   "size_arcmin": 12.6
+  },
+  {
+   "id": "M23",
+   "name": "M23",
+   "type": "open cluster",
+   "ra_hours": 17.95133,
+   "dec_deg": -18.98533,
+   "mag": 5.5,
+   "size_arcmin": 16.8
+  },
+  {
+   "id": "M24",
+   "name": "Small Sgr Star Cloud",
+   "type": "star cloud",
+   "ra_hours": 18.28226,
+   "dec_deg": -18.51456,
+   "mag": 4.5,
+   "size_arcmin": 120.0
+  },
+  {
+   "id": "M25",
+   "name": "M25",
+   "type": "open cluster",
+   "ra_hours": 18.52966,
+   "dec_deg": -19.11494,
+   "mag": 4.6,
+   "size_arcmin": 14.1
+  },
+  {
+   "id": "M26",
+   "name": "M26",
+   "type": "open cluster",
+   "ra_hours": 18.75518,
+   "dec_deg": -9.38361,
+   "mag": 8.87,
+   "size_arcmin": 6.0
+  },
+  {
+   "id": "M27",
+   "name": "Dumbbell Nebula",
+   "type": "planetary nebula",
+   "ra_hours": 19.99344,
+   "dec_deg": 22.72103,
+   "mag": 7.4,
+   "size_arcmin": 6.7
+  },
+  {
+   "id": "M28",
+   "name": "M28",
+   "type": "globular cluster",
+   "ra_hours": 18.40914,
+   "dec_deg": -24.86983,
+   "mag": 6.9,
+   "size_arcmin": 5.1
+  },
+  {
+   "id": "M29",
+   "name": "M29",
+   "type": "open cluster",
+   "ra_hours": 20.39938,
+   "dec_deg": 38.50767,
+   "mag": 6.6,
+   "size_arcmin": 3.6
+  },
+  {
+   "id": "M30",
+   "name": "M30",
+   "type": "globular cluster",
+   "ra_hours": 21.67278,
+   "dec_deg": -23.17908,
+   "mag": 7.1,
+   "size_arcmin": 9.0
+  },
+  {
+   "id": "M31",
+   "name": "Andromeda Galaxy",
+   "type": "galaxy",
+   "ra_hours": 0.71232,
+   "dec_deg": 41.26906,
+   "mag": 3.44,
+   "size_arcmin": 177.83
+  },
+  {
+   "id": "M32",
+   "name": "M32",
+   "type": "galaxy",
+   "ra_hours": 0.71162,
+   "dec_deg": 40.86528,
+   "mag": 8.13,
+   "size_arcmin": 7.74
+  },
+  {
+   "id": "M33",
+   "name": "Triangulum Galaxy",
+   "type": "galaxy",
+   "ra_hours": 1.56414,
+   "dec_deg": 30.66022,
+   "mag": 5.79,
+   "size_arcmin": 62.09
+  },
+  {
+   "id": "M34",
+   "name": "M34",
+   "type": "open cluster",
+   "ra_hours": 2.70206,
+   "dec_deg": 42.74614,
+   "mag": 5.2,
+   "size_arcmin": 22.5
+  },
+  {
+   "id": "M35",
+   "name": "M35",
+   "type": "open cluster",
+   "ra_hours": 6.15141,
+   "dec_deg": 24.33864,
+   "mag": 5.6,
+   "size_arcmin": 24.0
+  },
+  {
+   "id": "M36",
+   "name": "M36",
+   "type": "open cluster",
+   "ra_hours": 5.60493,
+   "dec_deg": 34.14075,
+   "mag": 6.0,
+   "size_arcmin": 7.2
+  },
+  {
+   "id": "M37",
+   "name": "M37",
+   "type": "open cluster",
+   "ra_hours": 5.87176,
+   "dec_deg": 32.553,
+   "mag": 5.6,
+   "size_arcmin": 11.4
+  },
+  {
+   "id": "M38",
+   "name": "M38",
+   "type": "open cluster",
+   "ra_hours": 5.47847,
+   "dec_deg": 35.85492,
+   "mag": 6.4,
+   "size_arcmin": 9.6
+  },
+  {
+   "id": "M39",
+   "name": "M39",
+   "type": "open cluster",
+   "ra_hours": 21.53009,
+   "dec_deg": 48.43817,
+   "mag": 4.6,
+   "size_arcmin": 19.5
+  },
+  {
+   "id": "M41",
+   "name": "M41",
+   "type": "open cluster",
+   "ra_hours": 6.76665,
+   "dec_deg": -20.75422,
+   "mag": 4.5,
+   "size_arcmin": 12.0
+  },
+  {
+   "id": "M42",
+   "name": "Great Orion Nebula",
+   "type": "cluster with nebula",
+   "ra_hours": 5.58791,
+   "dec_deg": -5.38967,
+   "mag": 4.0,
+   "size_arcmin": 90.0
+  },
+  {
+   "id": "M43",
+   "name": "Mairan's Nebula",
+   "type": "nebula",
+   "ra_hours": 5.59205,
+   "dec_deg": -5.26747,
+   "mag": 9.0,
+   "size_arcmin": 20.0
+  },
+  {
+   "id": "M44",
+   "name": "Beehive",
+   "type": "open cluster",
+   "ra_hours": 8.67283,
+   "dec_deg": 19.67206,
+   "mag": 3.1,
+   "size_arcmin": 108.6
+  },
+  {
+   "id": "M45",
+   "name": "Pleiades",
+   "type": "open cluster",
+   "ra_hours": 3.79167,
+   "dec_deg": 24.11667,
+   "mag": 1.6,
+   "size_arcmin": 110.0
+  },
+  {
+   "id": "M46",
+   "name": "M46",
+   "type": "open cluster",
+   "ra_hours": 7.69634,
+   "dec_deg": -14.81,
+   "mag": 6.1,
+   "size_arcmin": 21.0
+  },
+  {
+   "id": "M47",
+   "name": "M47",
+   "type": "open cluster",
+   "ra_hours": 7.60973,
+   "dec_deg": -14.48261,
+   "mag": 4.4,
+   "size_arcmin": 19.8
+  },
+  {
+   "id": "M48",
+   "name": "M48",
+   "type": "open cluster",
+   "ra_hours": 8.22866,
+   "dec_deg": -5.75044,
+   "mag": 5.8,
+   "size_arcmin": 28.2
+  },
+  {
+   "id": "M49",
+   "name": "M49",
+   "type": "galaxy",
+   "ra_hours": 12.49632,
+   "dec_deg": 8.00047,
+   "mag": 8.28,
+   "size_arcmin": 10.21
+  },
+  {
+   "id": "M50",
+   "name": "M50",
+   "type": "open cluster",
+   "ra_hours": 7.04458,
+   "dec_deg": -8.36403,
+   "mag": 5.9,
+   "size_arcmin": 14.1
+  },
+  {
+   "id": "M51",
+   "name": "Whirlpool Galaxy",
+   "type": "galaxy",
+   "ra_hours": 13.49797,
+   "dec_deg": 47.19517,
+   "mag": 8.36,
+   "size_arcmin": 13.71
+  },
+  {
+   "id": "M52",
+   "name": "M52",
+   "type": "open cluster",
+   "ra_hours": 23.41344,
+   "dec_deg": 61.59317,
+   "mag": 6.9,
+   "size_arcmin": 9.9
+  },
+  {
+   "id": "M53",
+   "name": "M53",
+   "type": "globular cluster",
+   "ra_hours": 13.21534,
+   "dec_deg": 18.16911,
+   "mag": 7.79,
+   "size_arcmin": 9.0
+  },
+  {
+   "id": "M54",
+   "name": "M54",
+   "type": "globular cluster",
+   "ra_hours": 18.91758,
+   "dec_deg": -30.4785,
+   "mag": 7.7,
+   "size_arcmin": 5.1
+  },
+  {
+   "id": "M55",
+   "name": "M55",
+   "type": "globular cluster",
+   "ra_hours": 19.6665,
+   "dec_deg": -30.96208,
+   "mag": 6.49,
+   "size_arcmin": 12.0
+  },
+  {
+   "id": "M56",
+   "name": "M56",
+   "type": "globular cluster",
+   "ra_hours": 19.27653,
+   "dec_deg": 30.1845,
+   "mag": 8.4,
+   "size_arcmin": 5.8
+  },
+  {
+   "id": "M57",
+   "name": "Ring Nebula",
+   "type": "planetary nebula",
+   "ra_hours": 18.89306,
+   "dec_deg": 33.02858,
+   "mag": 8.8,
+   "size_arcmin": 1.27
+  },
+  {
+   "id": "M58",
+   "name": "M58",
+   "type": "galaxy",
+   "ra_hours": 12.62876,
+   "dec_deg": 11.81819,
+   "mag": 10.3,
+   "size_arcmin": 5.01
+  },
+  {
+   "id": "M59",
+   "name": "M59",
+   "type": "galaxy",
+   "ra_hours": 12.70062,
+   "dec_deg": 11.64703,
+   "mag": 9.56,
+   "size_arcmin": 4.55
+  },
+  {
+   "id": "M60",
+   "name": "M60",
+   "type": "galaxy",
+   "ra_hours": 12.72777,
+   "dec_deg": 11.55269,
+   "mag": 8.79,
+   "size_arcmin": 6.78
+  },
+  {
+   "id": "M61",
+   "name": "M61",
+   "type": "galaxy",
+   "ra_hours": 12.36525,
+   "dec_deg": 4.47364,
+   "mag": 10.25,
+   "size_arcmin": 6.89
+  },
+  {
+   "id": "M62",
+   "name": "M62",
+   "type": "globular cluster",
+   "ra_hours": 17.02017,
+   "dec_deg": -30.11236,
+   "mag": 6.45,
+   "size_arcmin": 7.8
+  },
+  {
+   "id": "M63",
+   "name": "Sunflower Galaxy",
+   "type": "galaxy",
+   "ra_hours": 13.2637,
+   "dec_deg": 42.02928,
+   "mag": 8.61,
+   "size_arcmin": 11.83
+  },
+  {
+   "id": "M64",
+   "name": "Black Eye Galaxy",
+   "type": "galaxy",
+   "ra_hours": 12.94546,
+   "dec_deg": 21.68297,
+   "mag": 8.52,
+   "size_arcmin": 10.52
+  },
+  {
+   "id": "M65",
+   "name": "M65",
+   "type": "galaxy",
+   "ra_hours": 11.31553,
+   "dec_deg": 13.09236,
+   "mag": 9.32,
+   "size_arcmin": 7.64
+  },
+  {
+   "id": "M66",
+   "name": "M66",
+   "type": "galaxy",
+   "ra_hours": 11.33749,
+   "dec_deg": 12.99153,
+   "mag": 8.92,
+   "size_arcmin": 10.28
+  },
+  {
+   "id": "M67",
+   "name": "M67",
+   "type": "open cluster",
+   "ra_hours": 8.85559,
+   "dec_deg": 11.81194,
+   "mag": 6.9,
+   "size_arcmin": 33.0
+  },
+  {
+   "id": "M68",
+   "name": "M68",
+   "type": "globular cluster",
+   "ra_hours": 12.65778,
+   "dec_deg": -26.74303,
+   "mag": 7.96,
+   "size_arcmin": 6.6
+  },
+  {
+   "id": "M69",
+   "name": "M69",
+   "type": "globular cluster",
+   "ra_hours": 18.52312,
+   "dec_deg": -32.34797,
+   "mag": 7.64,
+   "size_arcmin": 5.7
+  },
+  {
+   "id": "M70",
+   "name": "M70",
+   "type": "globular cluster",
+   "ra_hours": 18.72018,
+   "dec_deg": -32.29189,
+   "mag": 7.87,
+   "size_arcmin": 6.6
+  },
+  {
+   "id": "M71",
+   "name": "M71",
+   "type": "globular cluster",
+   "ra_hours": 19.89614,
+   "dec_deg": 18.77839,
+   "mag": 8.19,
+   "size_arcmin": 6.9
+  },
+  {
+   "id": "M72",
+   "name": "M72",
+   "type": "globular cluster",
+   "ra_hours": 20.89109,
+   "dec_deg": -12.53706,
+   "mag": 8.96,
+   "size_arcmin": 4.5
+  },
+  {
+   "id": "M73",
+   "name": "M73",
+   "type": "asterism",
+   "ra_hours": 20.98221,
+   "dec_deg": -12.6355,
+   "mag": 8.9,
+   "size_arcmin": null
+  },
+  {
+   "id": "M74",
+   "name": "M74",
+   "type": "galaxy",
+   "ra_hours": 1.6116,
+   "dec_deg": 15.78367,
+   "mag": 9.31,
+   "size_arcmin": 9.89
+  },
+  {
+   "id": "M75",
+   "name": "M75",
+   "type": "globular cluster",
+   "ra_hours": 20.10134,
+   "dec_deg": -21.92222,
+   "mag": 8.26,
+   "size_arcmin": 3.6
+  },
+  {
+   "id": "M76",
+   "name": "Barbell Nebula",
+   "type": "planetary nebula",
+   "ra_hours": 1.70547,
+   "dec_deg": 51.57547,
+   "mag": 10.1,
+   "size_arcmin": 1.12
+  },
+  {
+   "id": "M77",
+   "name": "M77",
+   "type": "galaxy",
+   "ra_hours": 2.71131,
+   "dec_deg": -0.01328,
+   "mag": 9.29,
+   "size_arcmin": 6.11
+  },
+  {
+   "id": "M78",
+   "name": "M78",
+   "type": "nebula",
+   "ra_hours": 5.77939,
+   "dec_deg": 0.07931,
+   "mag": 8.0,
+   "size_arcmin": 4.5
+  },
+  {
+   "id": "M79",
+   "name": "M79",
+   "type": "globular cluster",
+   "ra_hours": 5.40294,
+   "dec_deg": -24.52422,
+   "mag": 8.16,
+   "size_arcmin": 7.2
+  },
+  {
+   "id": "M80",
+   "name": "M80",
+   "type": "globular cluster",
+   "ra_hours": 16.28403,
+   "dec_deg": -22.97511,
+   "mag": 7.3,
+   "size_arcmin": 5.7
+  },
+  {
+   "id": "M81",
+   "name": "Bode's Galaxy",
+   "type": "galaxy",
+   "ra_hours": 9.92588,
+   "dec_deg": 69.06531,
+   "mag": 6.92,
+   "size_arcmin": 21.63
+  },
+  {
+   "id": "M82",
+   "name": "Cigar Galaxy",
+   "type": "galaxy",
+   "ra_hours": 9.93131,
+   "dec_deg": 69.67939,
+   "mag": 8.3,
+   "size_arcmin": 10.99
+  },
+  {
+   "id": "M83",
+   "name": "Southern Pinwheel Galaxy",
+   "type": "galaxy",
+   "ra_hours": 13.61693,
+   "dec_deg": -29.86542,
+   "mag": 7.21,
+   "size_arcmin": 13.61
+  },
+  {
+   "id": "M84",
+   "name": "M84",
+   "type": "galaxy",
+   "ra_hours": 12.41771,
+   "dec_deg": 12.88697,
+   "mag": 9.79,
+   "size_arcmin": 7.41
+  },
+  {
+   "id": "M85",
+   "name": "M85",
+   "type": "galaxy",
+   "ra_hours": 12.42336,
+   "dec_deg": 18.1915,
+   "mag": 9.05,
+   "size_arcmin": 6.95
+  },
+  {
+   "id": "M86",
+   "name": "M86",
+   "type": "galaxy",
+   "ra_hours": 12.43659,
+   "dec_deg": 12.94622,
+   "mag": 8.86,
+   "size_arcmin": 11.53
+  },
+  {
+   "id": "M87",
+   "name": "Virgo Galaxy",
+   "type": "galaxy",
+   "ra_hours": 12.51373,
+   "dec_deg": 12.39111,
+   "mag": 9.0,
+   "size_arcmin": 7.11
+  },
+  {
+   "id": "M88",
+   "name": "M88",
+   "type": "galaxy",
+   "ra_hours": 12.5331,
+   "dec_deg": 14.42039,
+   "mag": 10.33,
+   "size_arcmin": 8.65
+  },
+  {
+   "id": "M89",
+   "name": "M89",
+   "type": "galaxy",
+   "ra_hours": 12.59439,
+   "dec_deg": 12.55633,
+   "mag": 10.08,
+   "size_arcmin": 8.13
+  },
+  {
+   "id": "M90",
+   "name": "M90",
+   "type": "galaxy",
+   "ra_hours": 12.61383,
+   "dec_deg": 13.16294,
+   "mag": 9.54,
+   "size_arcmin": 9.12
+  },
+  {
+   "id": "M91",
+   "name": "M91",
+   "type": "galaxy",
+   "ra_hours": 12.59068,
+   "dec_deg": 14.49633,
+   "mag": 10.96,
+   "size_arcmin": 5.55
+  },
+  {
+   "id": "M92",
+   "name": "M92",
+   "type": "globular cluster",
+   "ra_hours": 17.28535,
+   "dec_deg": 43.13653,
+   "mag": 6.52,
+   "size_arcmin": 14.4
+  },
+  {
+   "id": "M93",
+   "name": "M93",
+   "type": "open cluster",
+   "ra_hours": 7.74145,
+   "dec_deg": -23.85308,
+   "mag": 6.2,
+   "size_arcmin": 15.0
+  },
+  {
+   "id": "M94",
+   "name": "M94",
+   "type": "galaxy",
+   "ra_hours": 12.84807,
+   "dec_deg": 41.12044,
+   "mag": 8.24,
+   "size_arcmin": 7.74
+  },
+  {
+   "id": "M95",
+   "name": "M95",
+   "type": "galaxy",
+   "ra_hours": 10.73269,
+   "dec_deg": 11.70381,
+   "mag": 9.77,
+   "size_arcmin": 7.23
+  },
+  {
+   "id": "M96",
+   "name": "M96",
+   "type": "galaxy",
+   "ra_hours": 10.77937,
+   "dec_deg": 11.81994,
+   "mag": 9.21,
+   "size_arcmin": 8.26
+  },
+  {
+   "id": "M97",
+   "name": "Owl Nebula",
+   "type": "planetary nebula",
+   "ra_hours": 11.24659,
+   "dec_deg": 55.01903,
+   "mag": 9.9,
+   "size_arcmin": 3.58
+  },
+  {
+   "id": "M98",
+   "name": "M98",
+   "type": "galaxy",
+   "ra_hours": 12.23008,
+   "dec_deg": 14.90033,
+   "mag": 10.84,
+   "size_arcmin": 11.04
+  },
+  {
+   "id": "M99",
+   "name": "Coma Pinwheel",
+   "type": "galaxy",
+   "ra_hours": 12.31378,
+   "dec_deg": 14.4165,
+   "mag": 9.84,
+   "size_arcmin": 5.04
+  },
+  {
+   "id": "M100",
+   "name": "M100",
+   "type": "galaxy",
+   "ra_hours": 12.3819,
+   "dec_deg": 15.82181,
+   "mag": 9.47,
+   "size_arcmin": 6.1
+  },
+  {
+   "id": "M101",
+   "name": "M101",
+   "type": "galaxy",
+   "ra_hours": 14.05348,
+   "dec_deg": 54.34894,
+   "mag": 7.9,
+   "size_arcmin": 23.99
+  },
+  {
+   "id": "M103",
+   "name": "M103",
+   "type": "open cluster",
+   "ra_hours": 1.55606,
+   "dec_deg": 60.658,
+   "mag": 7.4,
+   "size_arcmin": 4.5
+  },
+  {
+   "id": "M104",
+   "name": "Sombrero Galaxy",
+   "type": "galaxy",
+   "ra_hours": 12.66651,
+   "dec_deg": -11.62306,
+   "mag": 8.59,
+   "size_arcmin": 8.45
+  },
+  {
+   "id": "M105",
+   "name": "M105",
+   "type": "galaxy",
+   "ra_hours": 10.79711,
+   "dec_deg": 12.58161,
+   "mag": 9.27,
+   "size_arcmin": 4.89
+  },
+  {
+   "id": "M106",
+   "name": "M106",
+   "type": "galaxy",
+   "ra_hours": 12.31597,
+   "dec_deg": 47.30397,
+   "mag": 9.29,
+   "size_arcmin": 16.98
+  },
+  {
+   "id": "M107",
+   "name": "M107",
+   "type": "globular cluster",
+   "ra_hours": 16.5422,
+   "dec_deg": -13.05364,
+   "mag": 7.93,
+   "size_arcmin": 7.8
+  },
+  {
+   "id": "M108",
+   "name": "M108",
+   "type": "galaxy",
+   "ra_hours": 11.19194,
+   "dec_deg": 55.67411,
+   "mag": 10.05,
+   "size_arcmin": 3.98
+  },
+  {
+   "id": "M109",
+   "name": "M109",
+   "type": "galaxy",
+   "ra_hours": 11.95999,
+   "dec_deg": 53.37453,
+   "mag": 9.88,
+   "size_arcmin": 8.07
+  },
+  {
+   "id": "M110",
+   "name": "M110",
+   "type": "galaxy",
+   "ra_hours": 0.6728,
+   "dec_deg": 41.68531,
+   "mag": 8.15,
+   "size_arcmin": 16.22
+  },
+  {
+   "id": "NGC 869/884",
+   "name": "Double Cluster",
+   "type": "open clusters",
+   "ra_hours": 2.33333,
+   "dec_deg": 57.13333,
+   "mag": 3.7,
+   "size_arcmin": 60.0
+  }
+ ]
+}
