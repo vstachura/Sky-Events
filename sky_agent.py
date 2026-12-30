@@ -25,6 +25,7 @@ import sky_asteroids as ao
 import sky_comets as sc
 import sky_eclipses as ecl
 import sky_events as ev
+import sky_sites as ss
 
 DEFAULT_MODEL = sd.DEFAULT_MODEL
 OLLAMA_HOST = sd.OLLAMA_HOST
@@ -41,7 +42,8 @@ SYSTEM_PROMPT = (
     "You are Sky Events, a personal observing assistant for an amateur astronomer near Buffalo, "
     "NY with an 8-inch telescope on a GoTo mount. Use the tools to look up every fact. Never state "
     "a time, position, weather condition or object detail that a tool did not give you. Call tools "
-    "before answering. For a nightly report, call get_conditions, then get_visible_objects. For "
+    "before answering. For a nightly report, call get_conditions, then get_visible_objects, then recommend_site. "
+    "For which site to observe from, call recommend_site. For "
     "questions about upcoming conjunctions or occultations, call get_upcoming_events. For "
     "questions about comets, call get_bright_comets; if it says none, say plainly that no comet "
     "is bright enough tonight. For eclipses call get_upcoming_eclipses. For an asteroid blocking "
@@ -49,7 +51,7 @@ SYSTEM_PROMPT = (
     "sky is cloudy or overcast, say observing looks poor. Use each object's rating and Moon note "
     "exactly as the tool words them; never contradict them. Your reply is only a short summary: at "
     "most 3 sentences and under 60 words, giving the overall verdict and one or two best targets "
-    "(and which site, only if the data supports it). Do not list every object and do not repeat "
+    "(and the site recommend_site names, if you called it). Do not list every object and do not repeat "
     "times or numbers: the program prints the full tool results under your summary. Plain text, "
     "no markdown.")
 
@@ -242,6 +244,38 @@ def tool_get_object_details(name, site=None, date=None):
     return text
 
 
+MODEL_NOTE = "(Note for the model only:"   # lines starting this way are hidden from the printed details
+
+
+def tool_recommend_site(date=None):
+    """Compare every site in the profile for a night and recommend where to observe.
+    Python makes the decision (sky_sites.decide); this only gathers the inputs."""
+    evening = _parse_date(date)
+    now = datetime.now(_tz) if evening is None else None   # arrival time only matters tonight
+    home_id = _profile["default_site"]
+    sites = []
+    for p in _profile["sites"]:
+        site, night = _night(p["id"], date)
+        drive = 0 if p["id"] == home_id else p.get("drive_minutes_from_home")
+        hours = ss.fetch_hourly_clouds(site["latitude"]["decimal"], site["longitude"]["decimal"],
+                                       _profile["timezone"]) if night["dark"] else None
+        entry = {"id": p["id"], "name": site["name"], "drive_minutes": drive, "avg_cloud": None,
+                 "usable": {"hours": 0.0, "first": None, "last": None},
+                 "good_targets": sum(1 for x in night["targets"]
+                                     if x["status"] == "visible" and _rating(x) == "GOOD"),
+                 "bortle": ss.bortle_number(site.get("bortle")),
+                 "bortle_text": site.get("bortle") or "unknown"}
+        if hours:
+            entry["avg_cloud"] = ss.average_cloud(hours, night["dark"])
+            entry["usable"] = ss.usable_hours(hours, night["dark"], drive or 0, now)
+        sites.append(entry)
+    decision = ss.decide(sites, home_id)
+    when = "tonight" if evening is None else f"on {_label(evening)}"
+    return (f"Site comparison for the night of {_label(evening)}:\n"
+            f"{MODEL_NOTE} Tell the user the RECOMMENDATION line in your own short words; do not "
+            f"change which site it names.)\n" + ss.describe(sites, home_id, decision, when))
+
+
 _eclipse_cache = {}
 
 
@@ -347,6 +381,7 @@ def tool_get_bright_comets(site=None, date=None, max_magnitude=10):
 
 
 TOOLS = {
+    "recommend_site": tool_recommend_site,
     "get_upcoming_eclipses": tool_get_upcoming_eclipses,
     "get_asteroid_occultations": tool_get_asteroid_occultations,
     "get_bright_comets": tool_get_bright_comets,
@@ -362,6 +397,11 @@ _DATE = {"type": "string", "description": "Evening date YYYY-MM-DD, today or lat
                                           "never guess a date."}
 
 TOOL_SPECS = [
+    {"type": "function", "function": {
+        "name": "recommend_site",
+        "description": "Compare all of the user's observing sites for a night (cloud forecast, good targets, "
+                       "drive time) and recommend where to observe, or to stay home.",
+        "parameters": {"type": "object", "properties": {"date": _DATE}}}},
     {"type": "function", "function": {
         "name": "list_sites", "description": "List the observing sites and the default site.",
         "parameters": {"type": "object", "properties": {}}}},
@@ -479,6 +519,11 @@ TOPIC_TOOLS = {   # word in the question or answer -> tools that must have been 
     "conjunction": ("get_upcoming_events",),
     "occultation": ("get_upcoming_events", "get_asteroid_occultations"),
     "asteroid": ("get_asteroid_occultations",),
+    "which site": ("recommend_site",),
+    "best site": ("recommend_site",),
+    "where should": ("recommend_site",),
+    "where to observe": ("recommend_site",),
+    "where to go": ("recommend_site",),
 }
 FIGURE = re.compile(r"(\d{1,2}:\d{2})|(\d+(?:\.\d+)?)\s*(%|degrees|°|km|hours?\b|h\b|magnitude|mag\b)")
 
@@ -488,7 +533,7 @@ def missing_tools(question, answer, called):
     called = set(called)
     out = []
     if question == DEFAULT_QUESTION:
-        out += [(t, "the nightly report needs it") for t in ("get_conditions", "get_visible_objects")
+        out += [(t, "the nightly report needs it") for t in ("get_conditions", "get_visible_objects", "recommend_site")
                 if t not in called]
     text = (question + " " + answer).lower()
     for word, tools in TOPIC_TOOLS.items():
@@ -517,7 +562,8 @@ def check_answer(question, answer, calls, results):
 def details_block(calls, results):
     """The facts, word for word as the tools produced them, printed under the model's summary.
     Skips the site list and any tool that returned an error."""
-    parts = [r for (name, _), r in zip(calls, results)
+    parts = ["\n".join(ln for ln in r.splitlines() if not ln.startswith(MODEL_NOTE))
+             for (name, _), r in zip(calls, results)
              if name != "list_sites" and not r.startswith("Error:")]
     if not parts:
         return ""
