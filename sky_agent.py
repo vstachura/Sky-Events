@@ -47,9 +47,11 @@ SYSTEM_PROMPT = (
     "is bright enough tonight. For eclipses call get_upcoming_eclipses. For an asteroid blocking "
     "a star call get_asteroid_occultations. If the "
     "sky is cloudy or overcast, say observing looks poor. Use each object's rating and Moon note "
-    "exactly as the tool words them; never contradict them. Suggest one or two best targets and, "
-    "only if the data supports it, which site to use. Keep the answer under 150 words, plain "
-    "text, no markdown, local 24-hour times.")
+    "exactly as the tool words them; never contradict them. Your reply is only a short summary: at "
+    "most 3 sentences and under 60 words, giving the overall verdict and one or two best targets "
+    "(and which site, only if the data supports it). Do not list every object and do not repeat "
+    "times or numbers: the program prints the full tool results under your summary. Plain text, "
+    "no markdown.")
 
 # --- Tools ------------------------------------------------------------------
 _profile = sd.load_profile()
@@ -512,6 +514,16 @@ def check_answer(question, answer, calls, results):
     return problems
 
 
+def details_block(calls, results):
+    """The facts, word for word as the tools produced them, printed under the model's summary.
+    Skips the site list and any tool that returned an error."""
+    parts = [r for (name, _), r in zip(calls, results)
+             if name != "list_sites" and not r.startswith("Error:")]
+    if not parts:
+        return ""
+    return "\n\n--- Details (straight from the tools, not reworded by the model) ---\n" + "\n\n".join(parts)
+
+
 def _log_run(record):
     try:
         RUN_LOG.parent.mkdir(exist_ok=True)
@@ -612,12 +624,17 @@ def run_agent(question, model, host, num_ctx, max_steps, verbose):
         problems += check_answer(question, text, calls, results)
     status = "failed" if failed else "checks" if problems else "ok"
     print(f"[context] peak {peak} of {num_ctx} tokens", file=sys.stderr)
-    if problems and not failed:
-        text += ("\n\nCHECK THIS ANSWER, problems found:\n" + "\n".join(f"- {p}" for p in problems)
-                 + "\nSky facts to trust come from the tool results (run with --verbose) or sky_digest.py.")
+    summary = text
+    if not failed:
+        # Python states the facts; the model only wrote the summary above them.
+        if problems:
+            text += ("\n\nCHECK THIS SUMMARY, problems found:\n" + "\n".join(f"- {p}" for p in problems)
+                     + "\nTrust the details below over the summary.")
+        text += details_block(calls, results)
     _log_run({"time": today.isoformat(timespec="seconds"), "question": question, "model": model,
               "seconds": round(time.time() - started), "status": status, "peak_tokens": peak,
-              "tools": [{"tool": n, "args": a} for n, a in calls], "problems": problems, "answer": text})
+              "tools": [{"tool": n, "args": a} for n, a in calls], "problems": problems,
+              "answer": summary})
     return {"text": text, "status": status, "problems": problems}
 
 
