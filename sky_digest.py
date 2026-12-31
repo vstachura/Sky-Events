@@ -215,7 +215,7 @@ def compute(site, tz, evening):
         targets.append(analyse(label, "dso", star, observer, t, times,
                                dark_ok, mask, moon_app, moon_up_illum,
                                extra={"type": o["type"], "radec": fmt_ra_dec(o["ra_hours"], o["dec_deg"]),
-                                      "mag": o["mag"], "size": o["size_arcmin"]}))
+                                      "mag": o["mag"], "size": o["size_arcmin"], "id": o["id"]}))
 
     dark_run = longest(runs(dark_ok))
     dark = (times[dark_run[0]], times[dark_run[1]]) if dark_run else None

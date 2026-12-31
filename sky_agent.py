@@ -42,7 +42,8 @@ SYSTEM_PROMPT = (
     "You are Sky Events, a personal observing assistant for an amateur astronomer using a "
     "visual telescope on a GoTo mount. Use the tools to look up every fact. Never state "
     "a time, position, weather condition or object detail that a tool did not give you. Call tools "
-    "before answering. For a nightly report, call get_conditions, then get_visible_objects, then recommend_site. "
+    "before answering. For a nightly report, call get_conditions, then get_visible_objects with kind planets, then list_messier, then recommend_site. "
+    "For which Messier objects can be seen, call list_messier. "
     "For which site to observe from, call recommend_site. For "
     "questions about upcoming conjunctions or occultations, call get_upcoming_events. For "
     "questions about comets, call get_bright_comets; if it says none, say plainly that no comet "
@@ -235,6 +236,54 @@ def tool_get_visible_objects(site=None, date=None, kind="all", limit=8):
     return "\n".join(out)
 
 
+MESSIER_COUNT = 12     # objects in the Messier list (at least 10 whenever 10 are up)
+MESSIER_PER_TYPE = 4   # at most this many of one kind, so galaxies and nebulae get a place
+MESSIER_MIN_HOURS = 1.0   # objects up for less than this are listed only to fill a short list
+
+
+def pick_messier(visible, rating, count=MESSIER_COUNT, per_type=MESSIER_PER_TYPE):
+    """Choose `count` objects: best rating then brightest first, at most `per_type` of one kind,
+    topped up from the rest if there is not enough variety. Objects up for under an hour come last.
+    Returned in the order they peak."""
+    def brief(x):
+        return (x["end"] - x["start"]).total_seconds() < MESSIER_MIN_HOURS * 3600
+    ranked = sorted(visible, key=lambda x: (brief(x), RATING_RANK[rating(x)],
+                                            x["extra"].get("mag") or 99, -x["peak_alt"]))
+    chosen, left, seen = [], [], {}
+    for x in ranked:
+        kind = x["extra"]["type"]
+        if len(chosen) < count and seen.get(kind, 0) < per_type:
+            chosen.append(x)
+            seen[kind] = seen.get(kind, 0) + 1
+        else:
+            left.append(x)
+    chosen += left[:max(0, count - len(chosen))]
+    return sorted(chosen, key=lambda x: x["peak_time"])
+
+
+def tool_list_messier(site=None, date=None, count=MESSIER_COUNT):
+    s, night = _night(site, date)
+    try:
+        count = max(10, min(int(count), 20))
+    except (TypeError, ValueError):
+        count = MESSIER_COUNT
+    visible = [x for x in night["targets"] if x["kind"] == "dso" and x["status"] == "visible"
+               and re.fullmatch(r"M\d+", x["extra"].get("id", ""))]
+    chosen = pick_messier(visible, _rating, count)
+    out = [f"Messier objects visible from {s['name']} on the night of {_label(_parse_date(date))} if the sky is "
+           f"clear (horizon mask already applied): {len(visible)} clear the horizon."]
+    if len(visible) < 10:
+        out.append("Fewer than 10 are up in the viewing window; all are listed.")
+    out.append(f"The best {len(chosen)}, in the order they peak:")
+    for x in chosen:
+        effect = _moon_effect(x)
+        note = "" if "far enough" in effect or "not a factor" in effect else f"; {effect}"
+        out.append(f"- {x['name']} ({x['extra']['type']}, {_brightness(x['extra'].get('mag'))}): "
+                   f"{_rating(x)}; best at {sd.hhmm(x['peak_time'])}, {_height(x['peak_alt'])} toward the "
+                   f"{DIRECTIONS[sd.compass(x['peak_az'])]}{note}")
+    return "\n".join(out)
+
+
 def tool_get_object_details(name, site=None, date=None):
     s, night = _night(site, date)
     # whole-word match, so "M1" finds M1 and not M10 or M100
@@ -393,6 +442,7 @@ def tool_get_bright_comets(site=None, date=None, max_magnitude=10):
 
 
 TOOLS = {
+    "list_messier": tool_list_messier,
     "recommend_site": tool_recommend_site,
     "get_upcoming_eclipses": tool_get_upcoming_eclipses,
     "get_asteroid_occultations": tool_get_asteroid_occultations,
@@ -410,6 +460,13 @@ _DATE = {"type": "string", "description": "Evening date YYYY-MM-DD, today or lat
                                           "never guess a date."}
 
 TOOL_SPECS = [
+    {"type": "function", "function": {
+        "name": "list_messier",
+        "description": "The best Messier objects that can be seen on a night if the sky is clear, at least 10, "
+                       "mixed types, in the order they peak.",
+        "parameters": {"type": "object", "properties": {
+            "site": _SITE, "date": _DATE,
+            "count": {"type": "integer", "description": "How many to list (default 12, 10 to 20)."}}}}},
     {"type": "function", "function": {
         "name": "recommend_site",
         "description": "Compare all of the user's observing sites for a night (cloud forecast, good targets, "
@@ -532,6 +589,7 @@ TOPIC_TOOLS = {   # word in the question or answer -> tools that must have been 
     "conjunction": ("get_upcoming_events",),
     "occultation": ("get_upcoming_events", "get_asteroid_occultations"),
     "asteroid": ("get_asteroid_occultations",),
+    "messier": ("list_messier",),
     "which site": ("recommend_site",),
     "best site": ("recommend_site",),
     "where should": ("recommend_site",),
@@ -546,7 +604,7 @@ def missing_tools(question, answer, called):
     called = set(called)
     out = []
     if question == DEFAULT_QUESTION:
-        out += [(t, "the nightly report needs it") for t in ("get_conditions", "get_visible_objects", "recommend_site")
+        out += [(t, "the nightly report needs it") for t in ("get_conditions", "get_visible_objects", "list_messier", "recommend_site")
                 if t not in called]
     text = (question + " " + answer).lower()
     for word, tools in TOPIC_TOOLS.items():
